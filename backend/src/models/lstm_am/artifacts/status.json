@@ -1,0 +1,42 @@
+{
+  "modelName": "LSTM-AM",
+  "trainedAt": "2026-04-19T03:03:06.376537Z",
+  "ready": true,
+  "trainingConfig": {
+    "epochs": 40,
+    "alarmSeqLen": 24,
+    "dispatchSeqLen": 8,
+    "elderlySeqLen": 7,
+    "seed": 42
+  },
+  "models": {
+    "alarmVolume": {
+      "ready": true,
+      "samples": 697,
+      "seqLen": 24,
+      "metrics": {
+        "mae": 0.0581,
+        "rmse": 0.2178
+      },
+      "artifactPath": "C:\\Users\\hyx\\Desktop\\trae\\backend\\src\\models\\lstm_am\\artifacts\\alarm_volume_lstm_am.pt"
+    },
+    "dispatchOvertime": {
+      "ready": false,
+      "samples": 0,
+      "reason": "insufficient_samples"
+    },
+    "elderlyRisk24h": {
+      "ready": true,
+      "samples": 2184,
+      "seqLen": 7,
+      "metrics": {
+        "accuracy": 0.9954,
+        "positiveRate": 0.9947
+      },
+      "artifactPath": "C:\\Users\\hyx\\Desktop\\trae\\backend\\src\\models\\lstm_am\\artifacts\\elderly_risk_lstm_am.pt"
+    }
+  },
+  "readyCount": 2,
+  "requiredForFull": 3,
+  "completedAt": "2026-04-19T03:03:16.438003Z"
+}

@@ -1,0 +1,5 @@
+{
+  "watch": ["src"],
+  "ignore": ["src/models/maddpg/saved", "src/models/lstm_am/artifacts"],
+  "ext": "js,mjs,cjs,json"
+}

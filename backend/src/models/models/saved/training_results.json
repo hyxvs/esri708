@@ -1,0 +1,127 @@
+{
+  "episodes": 5,
+  "avg_reward_last_100": 8.81258997214201,
+  "history": [
+    {
+      "episode": 1,
+      "total_reward": 44.06294986071005,
+      "agent_rewards": [
+        17.126811094810137,
+        5.117913232610396,
+        4.412621910732864,
+        8.319987564558419,
+        9.085616057998237
+      ]
+    },
+    {
+      "episode": 2,
+      "total_reward": 0.0,
+      "agent_rewards": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "episode": 3,
+      "total_reward": 0.0,
+      "agent_rewards": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "episode": 4,
+      "total_reward": 0.0,
+      "agent_rewards": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "episode": 5,
+      "total_reward": 0.0,
+      "agent_rewards": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  ],
+  "assignments": [
+    {
+      "staff_id": 1,
+      "emergency_id": 2,
+      "score": 1008.436327173772,
+      "distance": 0.01563672826227952
+    },
+    {
+      "staff_id": 4,
+      "emergency_id": 3,
+      "score": 1006.0210014025474,
+      "distance": 0.03978998597452575
+    },
+    {
+      "staff_id": 1,
+      "emergency_id": 6,
+      "score": 1006.9217919261142,
+      "distance": 0.010782080738857365
+    },
+    {
+      "staff_id": 0,
+      "emergency_id": 0,
+      "score": 1003.5527824712794,
+      "distance": 0.06447217528720577
+    },
+    {
+      "staff_id": 3,
+      "emergency_id": 1,
+      "score": 999.9027277852058,
+      "distance": 0.1009727221479425
+    },
+    {
+      "staff_id": 0,
+      "emergency_id": 4,
+      "score": 1000.3087371435898,
+      "distance": 0.07691262856410162
+    },
+    {
+      "staff_id": 1,
+      "emergency_id": 7,
+      "score": 997.3646252326138,
+      "distance": 0.08635374767386256
+    },
+    {
+      "staff_id": 4,
+      "emergency_id": 8,
+      "score": 1004.6325927222882,
+      "distance": 0.03367407277711789
+    },
+    {
+      "staff_id": 0,
+      "emergency_id": 9,
+      "score": 1000.7050459023442,
+      "distance": 0.052949540976558435
+    },
+    {
+      "staff_id": 3,
+      "emergency_id": 5,
+      "score": 1001.6188442014673,
+      "distance": 0.06381155798532716
+    }
+  ],
+  "total_emergencies": 10,
+  "total_staff": 5,
+  "assigned_count": 10,
+  "training_time": "2026-04-18 18:12:33"
+}

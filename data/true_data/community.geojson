@@ -1,0 +1,19 @@
+{
+"type": "FeatureCollection",
+"name": "community",
+"crs": { "type": "name", "properties": { "name": "urn:ogc:def:crs:OGC:1.3:CRS84" } },
+"xy_coordinate_resolution": 1e-15,
+"features": [
+{ "type": "Feature", "properties": { "id": 11151, "name": "章贡区赣江街道综合社区服务中心", "type": "12", "lng": 114.946817, "lat": 25.853988, "address": "厚德路65号", "phone": { } }, "geometry": { "type": "Point", "coordinates": [ 114.946817, 25.853988 ] } },
+{ "type": "Feature", "properties": { "id": 11167, "name": "东郊路社区综合文化服务中心", "type": "12", "lng": 114.955012, "lat": 25.854445, "address": "厚德路与东郊路交叉口南240米", "phone": { } }, "geometry": { "type": "Point", "coordinates": [ 114.955012, 25.854445 ] } },
+{ "type": "Feature", "properties": { "id": 11182, "name": "小於菟广场", "type": "12", "lng": 114.942615, "lat": 25.86232, "address": "阳明路与坛子巷交叉口东南20米", "phone": { } }, "geometry": { "type": "Point", "coordinates": [ 114.942615, 25.86232 ] } },
+{ "type": "Feature", "properties": { "id": 11198, "name": "洪城巷社区文化活动中心", "type": "12", "lng": 114.9384, "lat": 25.857785, "address": "洪成巷与孟衙巷支巷交叉口东南80米", "phone": { } }, "geometry": { "type": "Point", "coordinates": [ 114.9384, 25.857785 ] } },
+{ "type": "Feature", "properties": { "id": 11196, "name": "滨江南路社区活动中心", "type": "12", "lng": 114.895188, "lat": 25.831303, "address": "华坚南大道与桐子山路交叉口西南120米", "phone": { } }, "geometry": { "type": "Point", "coordinates": [ 114.895188, 25.831303 ] } },
+{ "type": "Feature", "properties": { "id": 11150, "name": "南河浮桥黄金广场", "type": "12", "lng": 114.935266, "lat": 25.839739, "address": "章江南大道与长征大道辅路交叉口东100米", "phone": { } }, "geometry": { "type": "Point", "coordinates": [ 114.935266, 25.839739 ] } },
+{ "type": "Feature", "properties": { "id": 11163, "name": "南外街道办事处红旗特色文化村活动室", "type": "12", "lng": 114.93924, "lat": 25.846495, "address": "营角上路与紫金巷交叉口西南200米", "phone": { } }, "geometry": { "type": "Point", "coordinates": [ 114.93924, 25.846495 ] } },
+{ "type": "Feature", "properties": { "id": 11157, "name": "沙河镇站北社区综合服务中心", "type": "12", "lng": 114.959739, "lat": 25.827185, "address": "五龙三路鹭江新城北门旁", "phone": { } }, "geometry": { "type": "Point", "coordinates": [ 114.959739, 25.827185 ] } },
+{ "type": "Feature", "properties": { "id": 11168, "name": "五龙社区文体活动中心", "type": "12", "lng": 114.959656, "lat": 25.825659, "address": "五龙三路与五羊一路交叉口南180米", "phone": { } }, "geometry": { "type": "Point", "coordinates": [ 114.959656, 25.825659 ] } },
+{ "type": "Feature", "properties": { "id": 11190, "name": "田心村新时代文明实践广场", "type": "12", "lng": 114.875019, "lat": 25.839933, "address": "工业南路与金岭西大道交叉口北60米", "phone": { } }, "geometry": { "type": "Point", "coordinates": [ 114.875019, 25.839933 ] } },
+{ "type": "Feature", "properties": { "id": 11171, "name": "赤硃村桑芫下社区文化活动中心", "type": "12", "lng": 114.927018, "lat": 25.886792, "address": "华劲大道(宝葫芦农庄东北侧约100米)", "phone": { } }, "geometry": { "type": "Point", "coordinates": [ 114.927018, 25.886792 ] } }
+]
+}

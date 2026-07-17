@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.env
+.env.local
+*.log
+.DS_Store
+.vscode/
+*.pyc
+__pycache__/
+*.pt
+tmp_*.js
+utf8
