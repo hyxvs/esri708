@@ -1,10 +1,16 @@
 <template>
-  <div>
-    <AnalysisMapShell
-      title="服务覆盖分析"
-      right-panel-width="520px"
-      min-map-height="520px"
-      export-file-prefix="service-coverage"
+  <div class="dashboard-page">
+    <PageHeader />
+    <main class="dashboard-main">
+      <AnalysisMapShell
+        title="服务覆盖分析"
+        :show-header="false"
+        :show-module-nav="false"
+        :default-tools-open="false"
+        :default-side-collapsed="true"
+        right-panel-width="520px"
+        min-map-height="520px"
+        export-file-prefix="service-coverage"
     >
       <template #toolbar>
         <el-select v-model="baseMap" size="small" style="width: 130px;">
@@ -63,7 +69,7 @@
             />
           </div>
           <div class="equality-param-item">
-            <span class="equality-param-label">璁炬柦/鍗冧汉</span>
+            <span class="equality-param-label">设施/千人</span>
             <el-input-number
               v-model="equalityParams.facilityPer1000Target"
               size="small"
@@ -92,9 +98,35 @@
           运行分析
         </ToolbarActionButton>
         <ToolbarActionButton size="small" icon="data" :loading="loading" @click="loadAllData">加载所有数据</ToolbarActionButton>
-        <el-checkbox v-model="showServiceAreas">服务覆盖分析</el-checkbox>
-        <el-checkbox v-model="showBlindAreas">盲区分析</el-checkbox>
-        <el-checkbox v-model="showHospitals">设施点</el-checkbox>
+        <div class="map-chip-row">
+          <button
+            type="button"
+            class="map-chip"
+            :class="{ 'map-chip--active': showServiceAreas }"
+            @click="showServiceAreas = !showServiceAreas"
+          >
+            <span class="map-chip__dot" style="background: #2563eb;"></span>
+            <span>服务覆盖分析</span>
+          </button>
+          <button
+            type="button"
+            class="map-chip"
+            :class="{ 'map-chip--active': showBlindAreas }"
+            @click="showBlindAreas = !showBlindAreas"
+          >
+            <span class="map-chip__dot" style="background: #db2777;"></span>
+            <span>盲区分析</span>
+          </button>
+          <button
+            type="button"
+            class="map-chip"
+            :class="{ 'map-chip--active': showHospitals }"
+            @click="showHospitals = !showHospitals"
+          >
+            <span class="map-chip__icon" v-html="facilityChipIcon"></span>
+            <span>设施点</span>
+          </button>
+        </div>
       </template>
 
       <template #map>
@@ -108,68 +140,73 @@
           <MapHoverInfoCard
             :info="hoverInfoCard"
             :position="hoverCardPosition"
-            closable
-            @close="hoverInfoCard = null"
+            :closable="isCardPinned"
+            @close="closeHoverCard"
+            @position-update="handleCardPositionUpdate"
           />
         </div>
       </template>
 
       <template #side>
         <div class="side-wrap">
-          <el-tabs v-model="activeTab"> 
-            <el-tab-pane label="盲区分析" name="blind">
-              <el-table :data="blindAreasData" size="small" max-height="560" @row-click="handleBlindAreaClick">
-                <el-table-column prop="name" label="盲区名称" min-width="120" />
-                <el-table-column prop="elderly_count" label="老年人数" width="90" />
-                <el-table-column prop="priority_level" label="优先级" width="90">
-                  <template #default="{ row }">
-                    <el-tag :type="priorityTagType(row.priority_level)" size="small">{{ row.priority_level }}</el-tag>
-                  </template>
-                </el-table-column>
-                <el-table-column prop="nearest_facility_distance" label="最近设施距离(m)" width="110" />
-              </el-table>
-            </el-tab-pane>
+          <div v-if="hasAnalysisResult">
+            <el-tabs v-model="activeTab"> 
+              <el-tab-pane label="盲区分析" name="blind">
+                <el-table :data="blindAreasData" size="small" max-height="560" @row-click="handleBlindAreaClick">
+                  <el-table-column prop="name" label="盲区名称" min-width="120" />
+                  <el-table-column prop="elderly_count" label="老年人数" width="90" />
+                  <el-table-column prop="priority_level" label="优先级" width="90">
+                    <template #default="{ row }">
+                      <el-tag :type="priorityTagType(row.priority_level)" size="small">{{ row.priority_level }}</el-tag>
+                    </template>
+                  </el-table-column>
+                  <el-table-column prop="nearest_facility_distance" label="最近设施距离(m)" width="110" />
+                </el-table>
+              </el-tab-pane>
 
-            <el-tab-pane label="资源优先级" name="priority">
-              <el-table :data="priorityData" size="small" max-height="560" @row-click="handlePriorityRowClick">
-                <el-table-column prop="blind_area_name" label="盲区名称" min-width="120" />
-                <el-table-column prop="priority_score" label="优先级" width="90">
-                  <template #default="{ row }">
-                    {{ row.priority_score ? Number(row.priority_score).toFixed(2) : '-' }}
-                  </template>
-                </el-table-column>
-                <el-table-column prop="elderly_count" label="老年人数" width="90" />
-                <el-table-column prop="recommended_facility_type" label="推荐设施类型" width="110" />
-              </el-table>
-            </el-tab-pane>
+              <el-tab-pane label="资源优先级" name="priority">
+                <el-table :data="priorityData" size="small" max-height="560" @row-click="handlePriorityRowClick">
+                  <el-table-column prop="blind_area_name" label="盲区名称" min-width="120" />
+                  <el-table-column prop="priority_score" label="优先级" width="90">
+                    <template #default="{ row }">
+                      {{ row.priority_score ? Number(row.priority_score).toFixed(2) : '-' }}
+                    </template>
+                  </el-table-column>
+                  <el-table-column prop="elderly_count" label="老年人数" width="90" />
+                  <el-table-column prop="recommended_facility_type" label="推荐设施类型" width="110" />
+                </el-table>
+              </el-tab-pane>
 
-            <el-tab-pane label="均等化分析" name="equality">
-              <el-table :data="equalityData" size="small" max-height="560" @row-click="handleEqualityRowClick">
-                <el-table-column prop="boundary_name" label="盲区名称" min-width="120" />
-                <el-table-column prop="total_elderly" label="老年人数" width="90" />
-                <el-table-column prop="service_equality_index" label="均等化指数" width="100">
-                  <template #default="{ row }">
-                    <el-progress
-                      :percentage="Math.round(Number(row.service_equality_index || 0) * 100)"
-                      :color="equalityColor(row.service_equality_index)"
-                    />
-                  </template>
-                </el-table-column>
-                <el-table-column prop="ranking" label="排名" width="80" />
-              </el-table>
-            </el-tab-pane>
+              <el-tab-pane label="均等化分析" name="equality">
+                <el-table :data="equalityData" size="small" max-height="560" @row-click="handleEqualityRowClick">
+                  <el-table-column prop="boundary_name" label="盲区名称" min-width="120" />
+                  <el-table-column prop="total_elderly" label="老年人数" width="90" />
+                  <el-table-column prop="service_equality_index" label="均等化指数" width="100">
+                    <template #default="{ row }">
+                      <el-progress
+                        :percentage="Math.round(Number(row.service_equality_index || 0) * 100)"
+                        :color="equalityColor(row.service_equality_index)"
+                      />
+                    </template>
+                  </el-table-column>
+                  <el-table-column prop="ranking" label="排名" width="80" />
+                </el-table>
+              </el-tab-pane>
 
-            <el-tab-pane label="覆盖汇总" name="coverage">
-              <el-table :data="coverageSummaryData" size="small" max-height="560">
-                <el-table-column prop="facility_type" label="设施类型" min-width="120" />
-                <el-table-column prop="facility_count" label="设施数" width="80" />
-                <el-table-column prop="total_served" label="服务人数0" />
-               0" />
-                <el-table-column prop="total_unserved" label="未服务人数" width="100" />
-                <el-table-column prop="avg_coverage_rate" label="覆盖率(%)" width="100" />
-              </el-table>
-            </el-tab-pane>
-          </el-tabs>
+              <el-tab-pane label="覆盖汇总" name="coverage">
+                <el-table :data="coverageSummaryData" size="small" max-height="560">
+                  <el-table-column prop="facility_type" label="设施类型" min-width="120" />
+                  <el-table-column prop="facility_count" label="设施数" width="80" />
+                  <el-table-column prop="total_served" label="服务人数" />
+                  <el-table-column prop="total_unserved" label="未服务人数" width="100" />
+                  <el-table-column prop="avg_coverage_rate" label="覆盖率(%)" width="100" />
+                </el-table>
+              </el-tab-pane>
+            </el-tabs>
+          </div>
+          <div v-else class="empty-analysis-tip">
+            <el-empty description="请点击「运行分析」按钮执行分析" />
+          </div>
         </div>
       </template>
 
@@ -177,35 +214,11 @@
         <StatsChartPanel
           title="服务覆盖分析"
           :items="leftChartItems"
+          chart-type="bar-horizontal"
         />
       </template>
     </AnalysisMapShell>
-    <el-dialog
-      v-model="facilityDetailVisible"
-      title="设施点详情"
-      width="420px"
-      destroy-on-close
-    >
-      <el-descriptions v-if="selectedFacility" :column="1" border size="small">
-        <el-descriptions-item label="设施名称">{{ selectedFacility.facility_name || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="设施类型">{{ selectedFacility.facility_type || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="覆盖半径(m)">{{ selectedFacility.service_radius == null ? '-' : selectedFacility.service_radius }}</el-descriptions-item>
-        <el-descriptions-item label="服务人数">{{ selectedFacility.elderly_within_service == null ? '-' : selectedFacility.elderly_within_service }}</el-descriptions-item>
-        <el-descriptions-item label="未服务人数">{{ selectedFacility.elderly_outside_service == null ? '-' : selectedFacility.elderly_outside_service }}</el-descriptions-item>
-        <el-descriptions-item label="覆盖率(%)">
-          {{ selectedFacility.coverage_rate == null ? '-' : Number(selectedFacility.coverage_rate).toFixed(2) }}
-        </el-descriptions-item>
-        <el-descriptions-item label="平均服务距离(m)">
-          {{ selectedFacility.avg_distance_to_elderly == null ? '-' : Number(selectedFacility.avg_distance_to_elderly).toFixed(2) }}
-        </el-descriptions-item>
-        <el-descriptions-item label="经纬度">
-          {{ formatLngLat(selectedFacility.lng, selectedFacility.lat) }}
-        </el-descriptions-item>
-      </el-descriptions>
-      <template #footer>
-        <el-button @click="facilityDetailVisible = false">关闭</el-button>
-      </template>
-    </el-dialog>
+    </main>
   </div>
 </template>
 
@@ -221,16 +234,16 @@ import Style from 'ol/style/Style'
 import Fill from 'ol/style/Fill'
 import Stroke from 'ol/style/Stroke'
 import Text from 'ol/style/Text'
-import { Circle as CircleStyle } from 'ol/style'
+import { Circle as CircleStyle, Icon } from 'ol/style'
 import * as olProj from 'ol/proj'
 import { createEmpty, extend, isEmpty } from 'ol/extent'
-import AnalysisMapShell from '@/components/AnalysisMapShell.vue'
-import MapBaseLayer from '@/components/MapBaseLayer.vue'
-import MapHoverInfoCard from '@/components/MapHoverInfoCard.vue'
-import StatsChartPanel from '@/components/StatsChartPanel.vue'
-import ToolbarActionButton from '@/components/ToolbarActionButton.vue'
-import { coverageApi } from '@/api/coverage'
-import { supermapApi, convertSuperMapToGeoJSON } from '@/api/supermap'
+import AnalysisMapShell from '@/components/layout/AnalysisMapShell.vue'
+import PageHeader from '@/components/layout/PageHeader.vue'
+import MapBaseLayer from '@/components/map/MapBaseLayer.vue'
+import MapHoverInfoCard from '@/components/map/MapHoverInfoCard.vue'
+import StatsChartPanel from '@/components/ui/StatsChartPanel.vue'
+import ToolbarActionButton from '@/components/ui/ToolbarActionButton.vue'
+import { coverageApi, supermapApi, convertSuperMapToGeoJSON } from '@/api'
 
 const geojsonFormat = new GeoJSON()
 
@@ -239,10 +252,19 @@ const selectedAnalysisType = ref('coverage')
 const activeTab = ref('blind')
 const loading = ref(false)
 const analyzing = ref(false)
+const hasAnalysisResult = ref(false)
 
 const showServiceAreas = ref(true)
 const showBlindAreas = ref(true)
 const showHospitals = ref(true)
+
+function buildLegendIcon(color, iconPath) {
+  const filledPath = iconPath.replace(/<path/g, `<path fill="${color}" stroke="${color}"`).replace(/<circle/g, `<circle fill="${color}"`).replace(/<polyline/g, `<polyline stroke="${color}"`).replace(/<line/g, `<line stroke="${color}"`)
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20"><g transform="translate(4,4) scale(0.67)">${filledPath}</g></svg>`
+}
+
+const facilityChipIcon = computed(() => buildLegendIcon('#4be0b5', '<path d="M3 21V5h2v16H3zm4-16v16h2V5H7zm4-2h2v18h-2V3zm4 2v16h2V5h-2zm4-2h2v18h-2V3z"/>'))
+
 const coverageMode = ref('euclidean')
 const networkParams = ref({
   minutes: 15
@@ -268,10 +290,81 @@ const priorityData = ref([])
 const equalityData = ref([])
 const coverageSummaryData = ref([])
 const facilityPointsData = ref([])
-const facilityDetailVisible = ref(false)
-const selectedFacility = ref(null)
 const hoverInfoCard = ref(null)
 const hoverCardPosition = ref({ x: 18, y: 96 })
+const isCardPinned = ref(false)
+
+function closeHoverCard() {
+  hoverInfoCard.value = null
+  isCardPinned.value = false
+}
+
+function handleCardPositionUpdate(position) {
+  hoverCardPosition.value = position
+}
+
+const coverageIconCache = new Map()
+
+function buildCoverageIconSvg(item) {
+  const iconType = String(item.iconType || '').toLowerCase()
+  const facilityType = String(item.type || item.facility_type || item.facilityType || '').toLowerCase()
+  
+  const iconDefs = {
+    default: { color: '#3b82f6', path: '<path d="M3 21V5h2v16H3zm4-16v16h2V5H7zm4-2h2v18h-2V3zm4 2v16h2V5h-2zm4-2h2v18h-2V3z"/>' },
+    nursing: { color: '#22c55e', path: '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/>' },
+    dayCare: { color: '#84cc16', path: '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15h-2v-6h2v6zm0-8h-2V7h2v2z"/>' },
+    rehabilitation: { color: '#10b981', path: '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 15l-5-5 1.41-1.41L11 14.17l6.59-6.59L19 8l-8 8z"/>' },
+    clinic: { color: '#d946ef', path: '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15h-2v-6h2v6zm0-8h-2V7h2v2z"/>' },
+    pharmacy: { color: '#a855f7', path: '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 17h-2v-2h2v2zm2.07-7.75l-.9.92C13.45 12.9 13 13.5 13 15h-2v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26c.37-.36.59-.86.59-1.41 0-1.1-.9-2-2-2s-2 .9-2 2H8c0-2.21 1.79-4 4-4s4 1.79 4 4c0 .88-.36 1.68-.93 2.25z"/>' },
+    hospital: { color: '#ef4444', path: '<path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 14l-5-5 1.41-1.41L12 14.17l6.59-6.59L20 8l-8 8z"/>' },
+    highlight: { color: '#ff8f00', path: '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/>' }
+  }
+
+  let resolvedIconType = iconType || 'default'
+  if (!iconType) {
+    if (facilityType.includes('养老') || facilityType.includes('nursing')) {
+      resolvedIconType = 'nursing'
+    } else if (facilityType.includes('日间') || facilityType.includes('day')) {
+      resolvedIconType = 'dayCare'
+    } else if (facilityType.includes('康复') || facilityType.includes('rehab')) {
+      resolvedIconType = 'rehabilitation'
+    } else if (facilityType.includes('诊所') || facilityType.includes('clinic')) {
+      resolvedIconType = 'clinic'
+    } else if (facilityType.includes('药房') || facilityType.includes('pharmacy')) {
+      resolvedIconType = 'pharmacy'
+    } else if (facilityType.includes('医院') || facilityType.includes('hospital')) {
+      resolvedIconType = 'hospital'
+    }
+  }
+
+  const def = iconDefs[resolvedIconType] || iconDefs.default
+  const filledPath = def.path.replace(/<path/g, `<path fill="${def.color}" stroke="${def.color}"`).replace(/<circle/g, `<circle fill="${def.color}"`).replace(/<polyline/g, `<polyline stroke="${def.color}"`).replace(/<line/g, `<line stroke="${def.color}"`)
+  const svg = `<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="28" height="28"><g transform="translate(4,4) scale(0.67)">${filledPath}</g></svg>`
+  
+  return {
+    src: 'data:image/svg+xml,' + encodeURIComponent(svg),
+    color: def.color,
+    iconType
+  }
+}
+
+function getCoverageIconStyle(item) {
+  const { src, color, iconType } = buildCoverageIconSvg(item)
+  const cacheKey = `${iconType}:${color}`
+  
+  if (!coverageIconCache.has(cacheKey)) {
+    coverageIconCache.set(cacheKey, new Style({
+      image: new Icon({
+        src,
+        width: 28,
+        height: 28,
+        anchor: [0.5, 0.5]
+      })
+    }))
+  }
+  
+  return coverageIconCache.get(cacheKey)
+}
 
 const leftChartItems = computed(() => ([
   { label: '盲区数量', value: statistics.value?.blindAreasStatistics?.totalBlindAreas || 0 },
@@ -304,17 +397,17 @@ function buildCoverageHoverInfo(feature, layer) {
   const facilityData = feature?.get?.('facilityData')
   if (facilityData) {
     return createHoverInfo(
-      facilityData.facility_name || 'Facility Point',
-      facilityData.facility_type || 'Facility',
+      facilityData.facility_name || '设施点',
+      facilityData.facility_type || '设施',
       [
-        { label: 'Radius', value: facilityData.service_radius != null ? `${facilityData.service_radius} m` : null },
-        { label: 'Served', value: facilityData.elderly_within_service },
-        { label: 'Coverage', value: facilityData.coverage_rate != null ? `${Number(facilityData.coverage_rate).toFixed(2)}%` : null }
+        { label: '服务半径', value: facilityData.service_radius != null ? `${facilityData.service_radius} 米` : null },
+        { label: '已服务人数', value: facilityData.elderly_within_service + ' 人' },
+        { label: '覆盖率', value: facilityData.coverage_rate != null ? `${Number(facilityData.coverage_rate).toFixed(2)}%` : null }
       ],
       [
-        { label: 'Unserved', value: facilityData.elderly_outside_service },
-        { label: 'Avg Distance', value: facilityData.avg_distance_to_elderly != null ? `${Number(facilityData.avg_distance_to_elderly).toFixed(2)} m` : null },
-        { label: 'Location', value: formatLngLat(facilityData.lng, facilityData.lat) }
+        { label: '未服务人数', value: facilityData.elderly_outside_service + ' 人' },
+        { label: '平均距离', value: facilityData.avg_distance_to_elderly != null ? `${Number(facilityData.avg_distance_to_elderly).toFixed(2)} 米` : null },
+        { label: '位置', value: formatLngLat(facilityData.lng, facilityData.lat) }
       ]
     )
   }
@@ -325,42 +418,42 @@ function buildCoverageHoverInfo(feature, layer) {
 
   if (layerName === 'blind-areas') {
     return createHoverInfo(
-      props.name || 'Blind Area',
-      props.priority_level || 'Pending',
+      props.name || '盲区',
+      props.priority_level || '待处理',
       [
-        { label: 'Elderly', value: props.elderly_count },
-        { label: 'Area', value: props.area_size != null ? Number(props.area_size).toFixed(2) : null },
-        { label: 'Nearest Facility', value: props.nearest_facility_distance != null ? `${Number(props.nearest_facility_distance).toFixed(2)} m` : null }
+        { label: '老年人数', value: props.elderly_count + ' 人' },
+        { label: '面积', value: props.area_size != null ? Number(props.area_size).toFixed(2) + ' m²' : null },
+        { label: '最近设施距离', value: props.nearest_facility_distance != null ? `${Number(props.nearest_facility_distance).toFixed(2)} 米` : null }
       ],
       [
-        { label: 'Center', value: props.center_lng != null && props.center_lat != null ? formatLngLat(props.center_lng, props.center_lat) : null }
+        { label: '中心点', value: props.center_lng != null && props.center_lat != null ? formatLngLat(props.center_lng, props.center_lat) : null }
       ]
     )
   }
 
   if (layerName === 'service-areas') {
     return createHoverInfo(
-      props.facility_name || props.name || 'Service Area',
-      props.facility_type || 'Coverage',
+      props.facility_name || props.name || '服务区域',
+      props.facility_type || '覆盖分析',
       [
-        { label: 'Radius', value: props.coverage_radius != null ? `${props.coverage_radius} m` : null },
-        { label: 'Served Elderly', value: props.elderly_count },
-        { label: 'Area', value: props.coverage_area != null ? Number(props.coverage_area).toFixed(2) : null }
+        { label: '覆盖半径', value: props.coverage_radius != null ? `${props.coverage_radius} 米` : null },
+        { label: '服务老年人数', value: props.elderly_count + ' 人' },
+        { label: '覆盖面积', value: props.coverage_area != null ? Number(props.coverage_area).toFixed(2) + ' m²' : null }
       ],
       [
-        { label: 'Facility ID', value: props.facility_id }
+        { label: '设施ID', value: props.facility_id }
       ]
     )
   }
 
   if (layerName === 'equality-areas') {
     return createHoverInfo(
-      props.boundary_name || props.name || 'Equality Area',
-      'Equality',
+      props.boundary_name || props.name || '均等区域',
+      '均等分析',
       [
-        { label: 'Total Elderly', value: props.total_elderly },
-        { label: 'Equality Index', value: props.service_equality_index != null ? Number(props.service_equality_index).toFixed(3) : null },
-        { label: 'Ranking', value: props.ranking }
+        { label: '老年人总数', value: props.total_elderly + ' 人' },
+        { label: '服务均等指数', value: props.service_equality_index != null ? Number(props.service_equality_index).toFixed(3) : null },
+        { label: '排名', value: '第 ' + props.ranking + ' 名' }
       ],
       []
     )
@@ -408,19 +501,52 @@ function bindMapClick(map) {
 
   mapHoverHandler = event => {
     if (event.dragging) return
-    let hasFeature = false
-    map.forEachFeatureAtPixel(event.pixel, () => {
-      hasFeature = true
+
+    let hitFeature = null
+    let hitLayer = null
+
+    map.forEachFeatureAtPixel(event.pixel, (feature, layer) => {
+      if (layer === highlightLayer) {
+        return false
+      }
+      hitFeature = feature
+      hitLayer = layer
       return true
     })
 
-    if (viewport) viewport.style.cursor = hasFeature ? 'pointer' : ''
+    if (!hitFeature || !hitLayer) {
+      if (!isCardPinned.value) {
+        mapBaseLayerRef.value?.clearHighlight?.()
+        hoverInfoCard.value = null
+      }
+      if (viewport) {
+        viewport.style.cursor = ''
+      }
+      return
+    }
+
+    if (viewport) {
+      viewport.style.cursor = 'pointer'
+    }
+
+    if (!isCardPinned.value) {
+      mapBaseLayerRef.value?.highlightFeature?.(hitFeature, {
+        color: '#2563eb',
+        fillColor: 'rgba(59, 130, 246, 0.14)'
+      })
+
+      setHoverCardPosition(event.pixel)
+      hoverInfoCard.value = buildCoverageHoverInfo(hitFeature, hitLayer)
+    }
   }
 
   mapClickHandler = (event) => {
     let clickedFeature = null
     let clickedLayer = null
     map.forEachFeatureAtPixel(event.pixel, (feature, layer) => {
+      if (layer === highlightLayer) {
+        return false
+      }
       clickedFeature = feature
       clickedLayer = layer
       return true
@@ -428,7 +554,33 @@ function bindMapClick(map) {
 
     if (!clickedFeature) {
       mapBaseLayerRef.value?.clearHighlight?.()
-      hoverInfoCard.value = null
+      closeHoverCard()
+      return event
+    }
+
+    const facilityData = clickedFeature.get('facilityData')
+    if (facilityData) {
+      mapBaseLayerRef.value?.highlightFeature?.(clickedFeature, {
+        color: '#2563eb',
+        fillColor: 'rgba(59, 130, 246, 0.14)'
+      })
+
+      isCardPinned.value = true
+      setHoverCardPosition(event.pixel)
+      hoverInfoCard.value = {
+        eyebrow: '设施图层',
+        title: facilityData.facility_name || '设施',
+        badge: facilityData.facility_type || '',
+        details: [
+          { label: '设施类型', value: facilityData.facility_type || '-' },
+          { label: '覆盖半径(m)', value: facilityData.service_radius == null ? '-' : facilityData.service_radius },
+          { label: '服务人数', value: facilityData.elderly_within_service == null ? '-' : facilityData.elderly_within_service },
+          { label: '未服务人数', value: facilityData.elderly_outside_service == null ? '-' : facilityData.elderly_outside_service },
+          { label: '覆盖率(%)', value: facilityData.coverage_rate == null ? '-' : Number(facilityData.coverage_rate).toFixed(2) },
+          { label: '平均服务距离(m)', value: facilityData.avg_distance_to_elderly == null ? '-' : Number(facilityData.avg_distance_to_elderly).toFixed(2) },
+          { label: '经纬度', value: `${facilityData.lng}, ${facilityData.lat}` }
+        ].filter(item => item.value !== '-')
+      }
       return event
     }
 
@@ -438,14 +590,7 @@ function bindMapClick(map) {
       fillColor: layerName === 'blind-areas' ? 'rgba(219, 39, 119, 0.16)' : 'rgba(59, 130, 246, 0.14)'
     })
 
-    const facilityData = clickedFeature.get('facilityData')
-    if (facilityData) {
-      selectedFacility.value = facilityData
-      facilityDetailVisible.value = true
-      hoverInfoCard.value = null
-      return event
-    }
-
+    isCardPinned.value = true
     setHoverCardPosition(event.pixel)
     hoverInfoCard.value = buildCoverageHoverInfo(clickedFeature, clickedLayer)
     return event
@@ -455,6 +600,10 @@ function bindMapClick(map) {
   map.on('singleclick', mapClickHandler)
   mapLeaveHandler = () => {
     if (viewport) viewport.style.cursor = ''
+    if (!isCardPinned.value) {
+      hoverInfoCard.value = null
+      mapBaseLayerRef.value?.clearHighlight?.()
+    }
   }
   if (viewport) {
     viewport.addEventListener('pointerleave', mapLeaveHandler)
@@ -535,7 +684,7 @@ function renderMapLayers() {
 
   const serviceSource = serviceAreaLayer.getSource()
   serviceSource.clear()
-  if (showServiceAreas.value && serviceAreasRaw.value.length) {
+  if (hasAnalysisResult.value && showServiceAreas.value && serviceAreasRaw.value.length) {
     const features = readFeaturesFromCollection({
       type: 'FeatureCollection',
       features: serviceAreasRaw.value
@@ -552,7 +701,7 @@ function renderMapLayers() {
 
   const blindSource = blindAreaLayer.getSource()
   blindSource.clear()
-  if (showBlindAreas.value && blindAreasRaw.value.length) {
+  if (hasAnalysisResult.value && showBlindAreas.value && blindAreasRaw.value.length) {
     const features = readFeaturesFromCollection({
       type: 'FeatureCollection',
       features: blindAreasRaw.value
@@ -569,7 +718,7 @@ function renderMapLayers() {
 
   const equalitySource = equalityLayer.getSource()
   equalitySource.clear()
-  if (equalityRaw.value.length) {
+  if (hasAnalysisResult.value && equalityRaw.value.length) {
     const features = readFeaturesFromCollection({
       type: 'FeatureCollection',
       features: equalityRaw.value
@@ -594,27 +743,21 @@ function renderMapLayers() {
   }
 
   const hospitalSource = hospitalLayer.getSource()
-  hospitalSource.clear()
-  if (showHospitals.value && facilityPointsData.value.length) {
-    const markerFeatures = facilityPointsData.value
-      .filter(item => item.lng != null && item.lat != null)
-      .map(item => {
-        const feature = new Feature({
-          geometry: new Point(olProj.fromLonLat([Number(item.lng), Number(item.lat)]))
-        })
-        feature.set('facilityData', item)
-        feature.setStyle(new Style({
-          image: new CircleStyle({
-            radius: 6,
-            fill: new Fill({ color: '#3b82f6' }),
-            stroke: new Stroke({ color: '#ffffff', width: 1.5 })
+    hospitalSource.clear()
+    if (showHospitals.value && facilityPointsData.value.length) {
+      const markerFeatures = facilityPointsData.value
+        .filter(item => item.lng != null && item.lat != null)
+        .map(item => {
+          const feature = new Feature({
+            geometry: new Point(olProj.fromLonLat([Number(item.lng), Number(item.lat)]))
           })
-        }))
-        return feature
-      })
-    hospitalSource.addFeatures(markerFeatures)
-    fitPool.push(...markerFeatures)
-  }
+          feature.set('facilityData', item)
+          feature.setStyle(getCoverageIconStyle(item))
+          return feature
+        })
+      hospitalSource.addFeatures(markerFeatures)
+      fitPool.push(...markerFeatures)
+    }
 
   if (fitPool.length) fitFeatures(fitPool)
 }
@@ -811,6 +954,7 @@ async function runAnalysis() {
       ElMessage.success('均等化分析完成')
       activeTab.value = 'equality'
     }
+    hasAnalysisResult.value = true
     await loadAllData()
   } catch (error) {
     console.error('run coverage analysis failed:', error)
@@ -864,13 +1008,7 @@ function handlePriorityRowClick(row) {
   const marker = new Feature({
     geometry: new Point(olProj.fromLonLat([Number(row.recommended_location_lng), Number(row.recommended_location_lat)]))
   })
-  marker.setStyle(new Style({
-    image: new CircleStyle({
-      radius: 10,
-      fill: new Fill({ color: '#ff8f00' }),
-      stroke: new Stroke({ color: '#ffffff', width: 2 })
-    })
-  }))
+  marker.setStyle(getCoverageIconStyle({ iconType: 'highlight' }))
   source.addFeature(marker)
   fitFeatures([marker])
 }
@@ -986,6 +1124,56 @@ onBeforeUnmount(() => {
   font-size: 18px;
   font-weight: 600;
   color: #111827;
+}
+
+.map-chip-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.map-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 16px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  border: 1px solid rgba(15, 23, 42, 0.15);
+  background: rgba(255, 255, 255, 0.85);
+  color: #4b5563;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.map-chip:hover {
+  background: rgba(255, 255, 255, 1);
+  border-color: rgba(59, 130, 246, 0.3);
+  color: #374151;
+}
+
+.map-chip--active {
+  background: rgba(59, 130, 246, 0.1);
+  border-color: rgba(59, 130, 246, 0.4);
+  color: #2563eb;
+}
+
+.map-chip__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+}
+
+.map-chip__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
 }
 </style>
 

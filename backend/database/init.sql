@@ -137,6 +137,7 @@ CREATE TABLE staff (
     password_hash VARCHAR(255),
     role VARCHAR(20),
     department VARCHAR(100),
+    status VARCHAR(20) DEFAULT '在岗',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );

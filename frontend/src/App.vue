@@ -9,7 +9,7 @@
 import { computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import GlobalAIAssistant from '@/components/GlobalAIAssistant.vue'
+import GlobalAIAssistant from '@/components/ai/GlobalAIAssistant.vue'
 
 const authStore = useAuthStore()
 const route = useRoute()

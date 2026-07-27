@@ -1,4 +1,4 @@
-﻿@use "./theme-tokens.scss";
+@use "./theme-tokens.scss";
 
 * {
   margin: 0;
@@ -421,4 +421,28 @@ body {
 .analysis-shell .el-date-editor {
   background: rgba(255, 255, 255, 0.95) !important;
   box-shadow: 0 0 0 1px rgba(198, 218, 246, 0.84) inset !important;
+}
+
+.dashboard-page {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background:
+    radial-gradient(circle at 16% 6%, rgba(145, 205, 255, 0.16), transparent 24%),
+    radial-gradient(circle at 88% 3%, rgba(220, 240, 255, 0.48), transparent 22%),
+    linear-gradient(180deg, #f8fbff 0%, #f2f8ff 52%, #edf4ff 100%);
+  padding: 12px;
+  gap: 12px;
+}
+
+.dashboard-main {
+  flex: 1;
+  min-height: 0;
+}
+
+@media (max-width: 1279px) {
+  .dashboard-page {
+    padding: 8px;
+  }
 }

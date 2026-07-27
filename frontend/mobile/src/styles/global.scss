@@ -1,0 +1,726 @@
+@use "./theme-tokens.scss";
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+html,
+body,
+#app {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+html {
+  font-size: 16px;
+  -webkit-text-size-adjust: 100%;
+}
+
+html,
+body {
+  font-family: var(--font-ui);
+  background:
+    radial-gradient(circle at 14% 10%, rgba(140, 198, 255, 0.18), transparent 28%),
+    radial-gradient(circle at 86% 2%, rgba(214, 237, 255, 0.5), transparent 24%),
+    linear-gradient(180deg, #f8fbff 0%, #f1f7ff 48%, #edf4ff 100%);
+  color: var(--gis-text-primary);
+}
+
+body {
+  line-height: 1.5;
+  letter-spacing: 0.15px;
+  min-height: 100vh;
+}
+
+@media (prefers-color-scheme: dark) {
+  html,
+  body {
+    background:
+      radial-gradient(circle at 14% 10%, rgba(90, 168, 255, 0.1), transparent 28%),
+      radial-gradient(circle at 86% 2%, rgba(55, 125, 245, 0.08), transparent 24%),
+      linear-gradient(180deg, #0d1b2a 0%, #132035 48%, #162438 100%);
+  }
+}
+
+*::selection {
+  background: rgba(90, 168, 255, 0.22);
+}
+
+:focus-visible {
+  outline: 2px solid var(--gis-accent-strong);
+  outline-offset: 2px;
+}
+
+.page-container {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px;
+  padding-bottom: 110px;
+}
+
+@media (prefers-color-scheme: dark) {
+  .dashboard-panel,
+  .stat-card,
+  .btn-primary,
+  .btn-danger {
+    background-color: var(--gis-bg-panel);
+    border-color: var(--gis-border);
+  }
+}
+
+@media (hover: none) {
+  .stat-card:hover {
+    transform: none;
+  }
+  
+  .btn-primary:hover,
+  .btn-danger:hover {
+    transform: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .btn-primary,
+  .btn-danger {
+    min-height: 48px;
+    min-width: 48px;
+  }
+}
+
+@media (max-width: 375px) {
+  html {
+    font-size: 15px;
+  }
+}
+
+@media (max-width: 320px) {
+  html {
+    font-size: 14px;
+  }
+}
+
+@media (min-resolution: 2dppx) {
+  img,
+  svg {
+    image-rendering: -webkit-optimize-contrast;
+    image-rendering: crisp-edges;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media (prefers-contrast: high) {
+  :root {
+    --gis-border: rgba(0, 0, 0, 0.6);
+    --gis-text-secondary: #000;
+    --gis-text-muted: #333;
+  }
+}
+
+[role="button"],
+button {
+  touch-action: manipulation;
+}
+
+[aria-hidden="true"] {
+  display: none;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(209, 225, 248, 0.55);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(123, 170, 233, 0.62);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(88, 146, 224, 0.82);
+}
+
+.dashboard-panel {
+  background: var(--gis-surface);
+  border: 1px solid var(--gis-border);
+  border-radius: var(--gis-radius-md);
+  box-shadow: var(--gis-shadow-sm);
+  position: relative;
+  overflow: hidden;
+  backdrop-filter: blur(10px);
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  border-bottom: 1px solid rgba(202, 220, 246, 0.78);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(244, 249, 255, 0.96) 100%);
+}
+
+.panel-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--gis-text-primary);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.panel-content {
+  padding: 16px;
+  height: calc(100% - 54px);
+  overflow: auto;
+}
+
+.stat-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(196, 216, 245, 0.7);
+  border-radius: var(--gis-radius-sm);
+  box-shadow: 0 10px 20px rgba(104, 147, 214, 0.08);
+  transition:
+    transform var(--gis-duration-fast) var(--gis-ease-standard),
+    box-shadow var(--gis-duration-fast) var(--gis-ease-standard),
+    border-color var(--gis-duration-fast) var(--gis-ease-standard),
+    background var(--gis-duration-fast) var(--gis-ease-standard);
+  position: relative;
+  overflow: hidden;
+}
+
+.stat-card:hover {
+  border-color: var(--gis-border-strong);
+  box-shadow: var(--gis-shadow-sm);
+  transform: translateY(-1px);
+}
+
+.stat-card:active {
+  transform: scale(0.99);
+  background: rgba(244, 249, 255, 0.95);
+}
+
+.stat-icon {
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  font-size: 20px;
+  background: linear-gradient(180deg, rgba(97, 173, 255, 0.18), rgba(97, 173, 255, 0.08));
+  color: var(--gis-accent-strong);
+}
+
+.stat-info {
+  flex: 1;
+}
+
+.stat-value {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--gis-text-primary);
+  font-family: var(--font-number);
+  letter-spacing: 0;
+}
+
+.stat-label {
+  font-size: 13px;
+  color: var(--gis-text-muted);
+  margin-top: 4px;
+}
+
+.btn-primary,
+.btn-danger {
+  padding: 8px 20px;
+  border-radius: 12px;
+  cursor: pointer;
+  font-size: 14px;
+  border: none;
+  color: #fff;
+  transition: all var(--gis-duration-fast) var(--gis-ease-standard);
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-primary {
+  background: linear-gradient(180deg, #69b6ff 0%, #387ef5 100%);
+  box-shadow: 0 10px 18px rgba(61, 125, 245, 0.2);
+}
+
+.btn-primary:active {
+  transform: scale(0.98);
+  box-shadow: 0 4px 10px rgba(61, 125, 245, 0.15);
+}
+
+.btn-danger {
+  background: linear-gradient(180deg, #ff8d96 0%, #ef5b68 100%);
+  box-shadow: 0 10px 18px rgba(239, 91, 104, 0.2);
+}
+
+.btn-danger:active {
+  transform: scale(0.98);
+  box-shadow: 0 4px 10px rgba(239, 91, 104, 0.15);
+}
+
+.btn-primary::after,
+.btn-danger::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.3);
+  transform: translate(-50%, -50%);
+  transition: width var(--gis-duration-normal), height var(--gis-duration-normal);
+}
+
+.btn-primary:active::after,
+.btn-danger:active::after {
+  width: 200%;
+  height: 200%;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.data-table th,
+.data-table td {
+  padding: 12px 16px;
+  text-align: left;
+  border-bottom: 1px solid rgba(215, 229, 248, 0.8);
+}
+
+.data-table th {
+  background: rgba(244, 249, 255, 0.92);
+  color: var(--gis-text-secondary);
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.data-table td {
+  color: var(--gis-text-secondary);
+  font-size: 13px;
+}
+
+.data-table tbody tr:hover {
+  background: rgba(226, 239, 255, 0.58);
+}
+
+.status-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.status-tag.status-pending {
+  background: rgba(239, 91, 104, 0.14);
+  color: var(--gis-risk-high);
+}
+
+.status-tag.status-processing {
+  background: rgba(255, 181, 74, 0.18);
+  color: var(--gis-risk-medium);
+}
+
+.status-tag.status-completed {
+  background: rgba(45, 184, 143, 0.18);
+  color: var(--gis-risk-low);
+}
+
+.status-tag.status-assigned {
+  background: rgba(90, 168, 255, 0.18);
+  color: var(--gis-accent-strong);
+}
+
+.el-overlay {
+  backdrop-filter: blur(6px);
+}
+
+.gis-tool-tooltip {
+  max-width: 240px;
+  border-radius: 14px !important;
+  border: 1px solid rgba(190, 212, 243, 0.86) !important;
+  background: rgba(255, 255, 255, 0.94) !important;
+  box-shadow: 0 16px 30px rgba(88, 136, 208, 0.14) !important;
+  backdrop-filter: blur(12px);
+  color: var(--gis-text-primary) !important;
+  padding: 10px 12px !important;
+}
+
+.gis-tool-tooltip__content {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  line-height: 1.5;
+}
+
+.gis-tool-tooltip__content strong {
+  font-size: 13px;
+  color: var(--gis-text-primary);
+}
+
+.gis-tool-tooltip__content span {
+  font-size: 12px;
+  color: var(--gis-text-secondary);
+}
+
+:deep(.el-button--primary) {
+  background: linear-gradient(180deg, var(--gis-accent) 0%, var(--gis-accent-strong) 100%);
+  border-color: rgba(92, 161, 246, 0.64);
+  color: #fff;
+  box-shadow: 0 10px 18px rgba(61, 125, 245, 0.2);
+}
+
+:deep(.el-button--danger) {
+  background: linear-gradient(180deg, rgba(255, 141, 150, 0.9), var(--gis-risk-high));
+  border-color: rgba(239, 91, 104, 0.64);
+  color: #fff;
+}
+
+:deep(.el-input__wrapper),
+:deep(.el-select__wrapper) {
+  background: rgba(255, 255, 255, 0.98) !important;
+  box-shadow: 0 0 0 1px rgba(188, 210, 242, 0.86) inset !important;
+}
+
+:deep(.el-tab-bar) {
+  background: rgba(255, 255, 255, 0.98);
+}
+
+:deep(.el-card) {
+  background: var(--gis-surface) !important;
+  border-color: rgba(196, 216, 245, 0.72) !important;
+  color: var(--gis-text-primary) !important;
+  box-shadow: var(--gis-shadow-sm);
+}
+
+:deep(.el-card__body) {
+  padding: 12px !important;
+}
+
+:deep(.el-tabs__item) {
+  color: var(--gis-text-muted);
+  font-weight: 500;
+}
+
+:deep(.el-tabs__item.is-active) {
+  color: var(--gis-accent-strong);
+}
+
+:deep(.el-tabs__active-bar) {
+  background: linear-gradient(90deg, var(--gis-accent), var(--gis-accent-strong));
+}
+
+:deep(.el-tabs__nav-wrap::after) {
+  background-color: rgba(198, 218, 246, 0.72);
+}
+
+:deep(.el-tag) {
+  border-color: transparent;
+}
+
+:deep(.el-table) {
+  --el-table-bg-color: transparent;
+  --el-table-tr-bg-color: transparent;
+  --el-table-header-bg-color: rgba(242, 248, 255, 0.94);
+  --el-table-border-color: rgba(198, 218, 246, 0.75);
+  --el-table-row-hover-bg-color: rgba(223, 238, 255, 0.62);
+  --el-table-text-color: var(--gis-text-secondary);
+  --el-table-header-text-color: var(--gis-text-secondary);
+}
+
+:deep(.el-table),
+:deep(.el-table__inner-wrapper),
+:deep(.el-table__header-wrapper),
+:deep(.el-table__body-wrapper),
+:deep(.el-table__fixed),
+:deep(.el-table__fixed-right) {
+  background-color: transparent;
+}
+
+:deep(.el-table::before),
+:deep(.el-table__inner-wrapper::before) {
+  background-color: rgba(198, 218, 246, 0.74);
+}
+
+:deep(.el-table tr),
+:deep(.el-table th.el-table__cell),
+:deep(.el-table td.el-table__cell) {
+  background-color: transparent;
+}
+
+:deep(.el-descriptions__body),
+:deep(.el-descriptions__table),
+:deep(.el-descriptions__label),
+:deep(.el-descriptions__content) {
+  background: rgba(250, 253, 255, 0.94);
+  border-color: rgba(198, 218, 246, 0.72);
+  color: var(--gis-text-primary);
+}
+
+:deep(.el-descriptions__label) {
+  color: var(--gis-text-muted);
+}
+
+:deep(.el-dialog),
+:deep(.el-drawer) {
+  background: rgba(251, 253, 255, 0.98);
+  color: var(--gis-text-primary);
+}
+
+:deep(.el-dialog__header),
+:deep(.el-drawer__header) {
+  margin-right: 0;
+  border-bottom: 1px solid rgba(198, 218, 246, 0.72);
+}
+
+:deep(.el-dialog__title),
+:deep(.el-drawer__title) {
+  color: var(--gis-text-primary);
+}
+
+:deep(.el-progress-bar__outer) {
+  background-color: rgba(110, 174, 255, 0.16);
+}
+
+:deep(.el-progress__text) {
+  color: var(--gis-text-secondary) !important;
+}
+
+:deep(.el-radio-button__inner),
+:deep(.el-checkbox-button__inner) {
+  border-color: rgba(188, 210, 242, 0.82);
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--gis-text-secondary);
+}
+
+:deep(.el-radio-button__original-radio:checked + .el-radio-button__inner),
+:deep(.el-checkbox-button.is-checked .el-checkbox-button__inner) {
+  background: linear-gradient(180deg, var(--gis-accent) 0%, var(--gis-accent-strong) 100%);
+  border-color: rgba(92, 161, 246, 0.76);
+  box-shadow: -1px 0 0 0 rgba(92, 161, 246, 0.76);
+  color: #fff;
+}
+
+:deep(.el-switch.is-checked .el-switch__core) {
+  border-color: rgba(92, 161, 246, 0.76);
+  background-color: var(--gis-accent);
+}
+
+:deep(.el-input__wrapper),
+:deep(.el-select__wrapper),
+:deep(.el-textarea__inner),
+:deep(.el-input-number),
+:deep(.el-date-editor) {
+  background: rgba(255, 255, 255, 0.95) !important;
+  box-shadow: 0 0 0 1px rgba(198, 218, 246, 0.84) inset !important;
+}
+
+:deep(.analysis-shell .el-card) {
+  background: var(--gis-surface) !important;
+  border-color: rgba(196, 216, 245, 0.72) !important;
+  color: var(--gis-text-primary) !important;
+  box-shadow: var(--gis-shadow-sm);
+}
+
+:deep(.analysis-shell .el-card__body) {
+  padding: 12px !important;
+}
+
+:deep(.analysis-shell .el-tabs__item) {
+  color: var(--gis-text-muted);
+  font-weight: 500;
+}
+
+:deep(.analysis-shell .el-tabs__item.is-active) {
+  color: var(--gis-accent-strong);
+}
+
+:deep(.analysis-shell .el-tabs__active-bar) {
+  background: linear-gradient(90deg, var(--gis-accent), var(--gis-accent-strong));
+}
+
+:deep(.analysis-shell .el-tabs__nav-wrap::after) {
+  background-color: rgba(198, 218, 246, 0.72);
+}
+
+:deep(.analysis-shell .el-tag) {
+  border-color: transparent;
+}
+
+:deep(.analysis-shell .el-table) {
+  --el-table-bg-color: transparent;
+  --el-table-tr-bg-color: transparent;
+  --el-table-header-bg-color: rgba(242, 248, 255, 0.94);
+  --el-table-border-color: rgba(198, 218, 246, 0.75);
+  --el-table-row-hover-bg-color: rgba(223, 238, 255, 0.62);
+  --el-table-text-color: var(--gis-text-secondary);
+  --el-table-header-text-color: var(--gis-text-secondary);
+}
+
+:deep(.analysis-shell .el-table),
+:deep(.analysis-shell .el-table__inner-wrapper),
+:deep(.analysis-shell .el-table__header-wrapper),
+:deep(.analysis-shell .el-table__body-wrapper),
+:deep(.analysis-shell .el-table__fixed),
+:deep(.analysis-shell .el-table__fixed-right) {
+  background-color: transparent;
+}
+
+:deep(.analysis-shell .el-table::before),
+:deep(.analysis-shell .el-table__inner-wrapper::before) {
+  background-color: rgba(198, 218, 246, 0.74);
+}
+
+:deep(.analysis-shell .el-table tr),
+:deep(.analysis-shell .el-table th.el-table__cell),
+:deep(.analysis-shell .el-table td.el-table__cell) {
+  background-color: transparent;
+}
+
+:deep(.analysis-shell .el-descriptions__body),
+:deep(.analysis-shell .el-descriptions__table),
+:deep(.analysis-shell .el-descriptions__label),
+:deep(.analysis-shell .el-descriptions__content) {
+  background: rgba(250, 253, 255, 0.94);
+  border-color: rgba(198, 218, 246, 0.72);
+  color: var(--gis-text-primary);
+}
+
+:deep(.analysis-shell .el-descriptions__label) {
+  color: var(--gis-text-muted);
+}
+
+:deep(.analysis-shell .el-dialog),
+:deep(.analysis-shell .el-drawer) {
+  background: rgba(251, 253, 255, 0.98);
+  color: var(--gis-text-primary);
+}
+
+:deep(.analysis-shell .el-dialog__header),
+:deep(.analysis-shell .el-drawer__header) {
+  margin-right: 0;
+  border-bottom: 1px solid rgba(198, 218, 246, 0.72);
+}
+
+:deep(.analysis-shell .el-dialog__title),
+:deep(.analysis-shell .el-drawer__title) {
+  color: var(--gis-text-primary);
+}
+
+:deep(.analysis-shell .el-progress-bar__outer) {
+  background-color: rgba(110, 174, 255, 0.16);
+}
+
+:deep(.analysis-shell .el-progress__text) {
+  color: var(--gis-text-secondary) !important;
+}
+
+:deep(.analysis-shell .quick-card),
+:deep(.analysis-shell .section-card),
+:deep(.analysis-shell .layer-row) {
+  background: rgba(255, 255, 255, 0.84) !important;
+  border-color: rgba(198, 218, 246, 0.75) !important;
+  box-shadow: 0 10px 24px rgba(104, 147, 214, 0.08);
+}
+
+:deep(.analysis-shell .section-title),
+:deep(.analysis-shell .detail-title),
+:deep(.analysis-shell .layer-name) {
+  color: var(--gis-text-primary) !important;
+}
+
+:deep(.analysis-shell .layer-legend),
+:deep(.analysis-shell .layer-toolbar),
+:deep(.analysis-shell .empty-detail),
+:deep(.analysis-shell .method-param-label),
+:deep(.analysis-shell .blind-param-label),
+:deep(.analysis-shell .equality-param-label),
+:deep(.analysis-shell .timeline-label),
+:deep(.analysis-shell .timeline-indicator),
+:deep(.analysis-shell .quick-label),
+:deep(.analysis-shell .stat-label),
+:deep(.analysis-shell .weight-label),
+:deep(.analysis-shell .weight-value) {
+  color: var(--gis-text-muted) !important;
+}
+
+:deep(.analysis-shell .quick-value),
+:deep(.analysis-shell .stat-value),
+:deep(.analysis-shell .weighted-summary__item strong),
+:deep(.analysis-shell .weighted-rank-item__name),
+:deep(.analysis-shell .weighted-rank-item__score) {
+  color: var(--gis-text-primary) !important;
+}
+
+:deep(.analysis-shell .map-tip),
+:deep(.analysis-shell .map-badge),
+:deep(.analysis-shell .timeline-strip),
+:deep(.analysis-shell .weighted-overlay),
+:deep(.analysis-shell .weighted-legend) {
+  background: rgba(255, 255, 255, 0.92) !important;
+  border-color: rgba(198, 218, 246, 0.76) !important;
+  color: var(--gis-text-primary) !important;
+  box-shadow: var(--gis-shadow-md) !important;
+}
+
+:deep(.analysis-shell .el-radio-button__inner),
+:deep(.analysis-shell .el-checkbox-button__inner) {
+  border-color: rgba(188, 210, 242, 0.82);
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--gis-text-secondary);
+}
+
+:deep(.analysis-shell .el-radio-button__original-radio:checked + .el-radio-button__inner),
+:deep(.analysis-shell .el-checkbox-button.is-checked .el-checkbox-button__inner) {
+  background: linear-gradient(180deg, var(--gis-accent) 0%, var(--gis-accent-strong) 100%);
+  border-color: rgba(92, 161, 246, 0.76);
+  box-shadow: -1px 0 0 0 rgba(92, 161, 246, 0.76);
+  color: #fff;
+}
+
+:deep(.analysis-shell .el-switch.is-checked .el-switch__core) {
+  border-color: rgba(92, 161, 246, 0.76);
+  background-color: var(--gis-accent);
+}
+
+:deep(.analysis-shell .el-input__wrapper),
+:deep(.analysis-shell .el-select__wrapper),
+:deep(.analysis-shell .el-textarea__inner),
+:deep(.analysis-shell .el-input-number),
+:deep(.analysis-shell .el-date-editor) {
+  background: rgba(255, 255, 255, 0.95) !important;
+  box-shadow: 0 0 0 1px rgba(198, 218, 246, 0.84) inset !important;
+}

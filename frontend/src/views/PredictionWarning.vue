@@ -1,10 +1,16 @@
 <template>
-  <div>
-    <AnalysisMapShell
-      title="预测预警"
-      right-panel-width="520px"
-      min-map-height="520px"
-      export-file-prefix="prediction-warning"
+  <div class="dashboard-page">
+    <PageHeader />
+    <main class="dashboard-main">
+      <AnalysisMapShell
+        title="预测预警"
+        :show-header="false"
+        :show-module-nav="false"
+        :default-tools-open="false"
+        :default-side-collapsed="true"
+        right-panel-width="520px"
+        min-map-height="520px"
+        export-file-prefix="prediction-warning"
     >
     <template #toolbar>
       <el-select v-model="baseMap" size="small" style="width: 130px;">
@@ -20,13 +26,20 @@
         <el-option label="低风险" value="low" />
       </el-select>
 
-      <el-checkbox-group v-model="activeMapLayers" size="small">
-        <el-checkbox-button value="roads">道路</el-checkbox-button>
-        <el-checkbox-button value="hospitals">医院</el-checkbox-button>
-        <el-checkbox-button value="parks">公园</el-checkbox-button>
-        <el-checkbox-button value="risk">风险点</el-checkbox-button>
-        <el-checkbox-button value="hotspot">时空热点</el-checkbox-button>
-      </el-checkbox-group>
+      <div class="map-chip-row">
+        <button
+          v-for="chip in mapLayerChips"
+          :key="chip.key"
+          type="button"
+          class="map-chip"
+          :class="{ 'map-chip--active': activeMapLayers.includes(chip.key) }"
+          @click="toggleLayer(chip.key)"
+        >
+          <span v-if="chip.iconPath" class="map-chip__icon" v-html="buildLegendIcon(chip.color, chip.iconPath)"></span>
+          <span v-else class="map-chip__dot" :style="{ background: chip.color }"></span>
+          <span>{{ chip.label }}</span>
+        </button>
+      </div>
 
       <ToolbarActionButton size="small" icon="analysis" :loading="loading" type="primary" @click="refreshOverview">
         刷新预测
@@ -50,8 +63,9 @@
         <MapHoverInfoCard
           :info="hoverInfoCard"
           :position="hoverCardPosition"
-          closable
-          @close="hoverInfoCard = null"
+          :closable="isCardPinned"
+          @close="closeHoverCard"
+          @position-update="handleCardPositionUpdate"
         />
       </div>
     </template>
@@ -144,29 +158,31 @@
       <StatsChartPanel
         title="预测预警图表"
         :items="leftChartItems"
+        chart-type="line"
       />
     </template>
   </AnalysisMapShell>
-  <el-dialog
-    v-model="pointDetailVisible"
-    title="点位详情"
-    width="420px"
-    destroy-on-close
-  >
-    <el-descriptions v-if="pointDetailItems.length" :column="1" border size="small">
-      <el-descriptions-item
-        v-for="item in pointDetailItems"
-        :key="item.label"
-        :label="item.label"
-      >
-        {{ item.value }}
-      </el-descriptions-item>
-    </el-descriptions>
-    <template #footer>
-      <el-button @click="pointDetailVisible = false">关闭</el-button>
-    </template>
-  </el-dialog>
-</div>
+    </main>
+    <el-dialog
+      v-model="pointDetailVisible"
+      title="点位详情"
+      width="420px"
+      destroy-on-close
+    >
+      <el-descriptions v-if="pointDetailItems.length" :column="1" border size="small">
+        <el-descriptions-item
+          v-for="item in pointDetailItems"
+          :key="item.label"
+          :label="item.label"
+        >
+          {{ item.value }}
+        </el-descriptions-item>
+      </el-descriptions>
+      <template #footer>
+        <el-button @click="pointDetailVisible = false">关闭</el-button>
+      </template>
+    </el-dialog>
+  </div>
 </template>
 
 <script setup>
@@ -178,24 +194,50 @@ import VectorLayer from 'ol/layer/Vector'
 import VectorSource from 'ol/source/Vector'
 import Feature from 'ol/Feature'
 import Point from 'ol/geom/Point'
+import Polygon from 'ol/geom/Polygon'
+import MultiPolygon from 'ol/geom/MultiPolygon'
 import Style from 'ol/style/Style'
 import Fill from 'ol/style/Fill'
 import Stroke from 'ol/style/Stroke'
-import { Circle as CircleStyle } from 'ol/style'
-import AnalysisMapShell from '@/components/AnalysisMapShell.vue'
-import MapBaseLayer from '@/components/MapBaseLayer.vue'
-import MapHoverInfoCard from '@/components/MapHoverInfoCard.vue'
-import StatsChartPanel from '@/components/StatsChartPanel.vue'
-import ToolbarActionButton from '@/components/ToolbarActionButton.vue'
-import { predictionApi } from '@/api/prediction'
-import { mapApi } from '@/api/map'
-import { supermapApi, convertSuperMapToGeoJSON } from '@/api/supermap'
+import { Circle as CircleStyle, Icon } from 'ol/style'
+import { getCenter } from 'ol/extent'
+import AnalysisMapShell from '@/components/layout/AnalysisMapShell.vue'
+import PageHeader from '@/components/layout/PageHeader.vue'
+import MapBaseLayer from '@/components/map/MapBaseLayer.vue'
+import MapHoverInfoCard from '@/components/map/MapHoverInfoCard.vue'
+import StatsChartPanel from '@/components/ui/StatsChartPanel.vue'
+import ToolbarActionButton from '@/components/ui/ToolbarActionButton.vue'
+import { predictionApi, mapApi, supermapApi, convertSuperMapToGeoJSON, spatialApi } from '@/api'
 
 const geojsonFormat = new GeoJSON()
 
 const baseMap = ref('standard')
 const riskFilter = ref('all')
-const activeMapLayers = ref(['roads', 'hospitals', 'parks', 'risk', 'hotspot'])
+const activeMapLayers = ref(['roads', 'hospitals', 'parks', 'risk', 'hotspot', 'boundary'])
+
+const mapLayerChips = computed(() => [
+  { key: 'roads', label: '道路', color: '#9ca3af', iconPath: '' },
+  { key: 'hospitals', label: '医院', color: '#ff7f7f', iconPath: '<path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 14l-5-5 1.41-1.41L12 14.17l6.59-6.59L20 8l-8 8z"/>' },
+  { key: 'parks', label: '公园', color: '#4be0b5', iconPath: '<circle cx="8" cy="8" r="4"/><circle cx="16" cy="8" r="4"/><circle cx="12" cy="16" r="4"/>' },
+  { key: 'risk', label: '风险点', color: '#ffb85c', iconPath: '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/>' },
+  { key: 'hotspot', label: '时空热点', color: '#ff5252', iconPath: '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>' },
+  { key: 'boundary', label: '行政边界', color: '#8b5cf6', iconPath: '<path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>' }
+])
+
+function buildLegendIcon(color, iconPath) {
+  const filledPath = iconPath.replace(/<path/g, `<path fill="${color}" stroke="${color}"`).replace(/<circle/g, `<circle fill="${color}"`).replace(/<polyline/g, `<polyline stroke="${color}"`).replace(/<line/g, `<line stroke="${color}"`)
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20"><g transform="translate(4,4) scale(0.67)">${filledPath}</g></svg>`
+}
+
+function toggleLayer(key) {
+  const index = activeMapLayers.value.indexOf(key)
+  if (index > -1) {
+    activeMapLayers.value.splice(index, 1)
+  } else {
+    activeMapLayers.value.push(key)
+  }
+}
+
 const activeTab = ref('dispatch')
 
 const loading = ref(false)
@@ -207,7 +249,8 @@ const modelStatus = ref(null)
 const mapLayerData = ref({
   roads: null,
   hospitals: null,
-  parks: null
+  parks: null,
+  boundaries: []
 })
 
 const mapBaseLayerRef = ref(null)
@@ -216,12 +259,122 @@ const pointDetailVisible = ref(false)
 const pointDetailItems = ref([])
 const hoverInfoCard = ref(null)
 const hoverCardPosition = ref({ x: 18, y: 96 })
+const isCardPinned = ref(false)
+
+function closeHoverCard() {
+  hoverInfoCard.value = null
+  isCardPinned.value = false
+}
+
+function handleCardPositionUpdate(position) {
+  hoverCardPosition.value = position
+}
+
+const predictionIconCache = new Map()
+
+function buildPredictionIconSvg(layerType, feature) {
+  const props = feature.getProperties ? feature.getProperties() : {}
+  
+  const iconDefs = {
+    hospital: {
+      baseColor: '#d32f2f',
+      icons: {
+        default: '<path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 14l-5-5 1.41-1.41L12 14.17l6.59-6.59L20 8l-8 8z"/>',
+        clinic: '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15h-2v-6h2v6zm0-8h-2V7h2v2z"/>',
+        pharmacy: '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 17h-2v-2h2v2zm2.07-7.75l-.9.92C13.45 12.9 13 13.5 13 15h-2v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26c.37-.36.59-.86.59-1.41 0-1.1-.9-2-2-2s-2 .9-2 2H8c0-2.21 1.79-4 4-4s4 1.79 4 4c0 .88-.36 1.68-.93 2.25z"/>'
+      }
+    },
+    park: {
+      baseColor: '#2e7d32',
+      icons: {
+        default: '<circle cx="8" cy="8" r="4"/><circle cx="16" cy="8" r="4"/><circle cx="12" cy="16" r="4"/>'
+      }
+    },
+    risk: {
+      baseColor: '#388e3c',
+      icons: {
+        default: '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 15l-5-5 1.41-1.41L11 14.17l6.59-6.59L19 8l-8 8z"/>',
+        high: '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/>',
+        medium: '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 15l-5-5 1.41-1.41L12 14.17l6.59-6.59L20 8l-8 8z"/>',
+        low: '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l5.59-5.59L17 8l-7 7z"/>'
+      }
+    },
+    hotspot: {
+      baseColor: '#d32f2f',
+      icons: {
+        default: '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/>',
+        high: '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/><path d="M12 6v6l4 2"/>',
+        medium: '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/><path d="M12 6v6l4 2"/>',
+        low: '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/><path d="M12 6v6l4 2"/>'
+      }
+    },
+    highlight: {
+      baseColor: '#fb8c00',
+      icons: {
+        default: '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/>'
+      }
+    }
+  }
+
+  const def = iconDefs[layerType] || iconDefs.risk
+  let iconType = 'default'
+  let color = def.baseColor
+
+  if (layerType === 'hospital') {
+    const hospitalType = String(props.type || props.hospital_type || '').toLowerCase()
+    if (hospitalType.includes('诊所') || hospitalType.includes('clinic')) {
+      iconType = 'clinic'
+    } else if (hospitalType.includes('药房') || hospitalType.includes('pharmacy')) {
+      iconType = 'pharmacy'
+    }
+  } else if (layerType === 'risk') {
+    const riskLevel = normalizeRisk(props.riskLevel || props.predictedRiskLevel24h || '')
+    iconType = riskLevel || 'default'
+    if (riskLevel === 'high') color = '#d32f2f'
+    else if (riskLevel === 'medium') color = '#f57c00'
+    else color = '#388e3c'
+  } else if (layerType === 'hotspot') {
+    const riskLevel = normalizeRisk(props.riskLevel || '')
+    iconType = riskLevel || 'default'
+    if (riskLevel === 'high') color = 'rgba(211, 47, 47, 0.82)'
+    else if (riskLevel === 'medium') color = 'rgba(245, 124, 0, 0.8)'
+    else color = 'rgba(251, 192, 45, 0.78)'
+  }
+
+  const iconContent = def.icons[iconType] || def.icons.default
+  const filledIcon = iconContent.replace(/<path/g, `<path fill="${color}" stroke="${color}"`).replace(/<circle/g, `<circle fill="${color}"`).replace(/<polyline/g, `<polyline stroke="${color}"`).replace(/<line/g, `<line stroke="${color}"`)
+  const svg = `<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="28" height="28"><g transform="translate(4,4) scale(0.67)">${filledIcon}</g></svg>`
+  return {
+    src: 'data:image/svg+xml,' + encodeURIComponent(svg),
+    color,
+    iconType
+  }
+}
+
+function getPredictionIconStyle(layerType, feature) {
+  const { src, color, iconType } = buildPredictionIconSvg(layerType, feature)
+  const cacheKey = `${layerType}:${iconType}:${color}`
+  
+  if (!predictionIconCache.has(cacheKey)) {
+    predictionIconCache.set(cacheKey, new Style({
+      image: new Icon({
+        src,
+        width: 28,
+        height: 28,
+        anchor: [0.5, 0.5]
+      })
+    }))
+  }
+  
+  return predictionIconCache.get(cacheKey)
+}
 
 let roadsLayer = null
 let hospitalsLayer = null
 let parksLayer = null
 let riskLayer = null
 let hotspotLayer = null
+let boundaryLayer = null
 let highlightLayer = null
 let mapClickHandler = null
 let mapHoverHandler = null
@@ -396,13 +549,7 @@ function ensureLayers() {
   if (!hospitalsLayer) {
     hospitalsLayer = new VectorLayer({
       source: new VectorSource(),
-      style: new Style({
-        image: new CircleStyle({
-          radius: 6,
-          fill: new Fill({ color: '#d32f2f' }),
-          stroke: new Stroke({ color: '#ffffff', width: 1.5 })
-        })
-      }),
+      style: feature => getPredictionIconStyle('hospital', feature),
       zIndex: 20
     })
     hospitalsLayer.set('module', 'prediction-warning')
@@ -417,13 +564,7 @@ function ensureLayers() {
         const geometry = feature.getGeometry()
         const type = geometry?.getType?.()
         if (type === 'Point' || type === 'MultiPoint') {
-          return new Style({
-            image: new CircleStyle({
-              radius: 5,
-              fill: new Fill({ color: '#2e7d32' }),
-              stroke: new Stroke({ color: '#ffffff', width: 1.5 })
-            })
-          })
+          return getPredictionIconStyle('park', feature)
         }
         return new Style({
           stroke: new Stroke({ color: '#2e7d32', width: 2 }),
@@ -440,27 +581,7 @@ function ensureLayers() {
   if (!riskLayer) {
     riskLayer = new VectorLayer({
       source: new VectorSource(),
-      style: feature => {
-        const layerLabel = feature.get('layerLabel')
-        let color = '#388e3c'
-        let radius = 5
-        if (layerLabel === 'dispatch-warning') {
-          const level = normalizeRisk(feature.get('riskLevel'))
-          color = level === 'high' ? '#d32f2f' : level === 'medium' ? '#f57c00' : '#388e3c'
-          radius = 6
-        } else if (layerLabel === 'elderly-risk') {
-          const level = normalizeRisk(feature.get('predictedRiskLevel24h'))
-          color = level === 'high' ? '#d32f2f' : level === 'medium' ? '#f57c00' : '#388e3c'
-          radius = 6
-        }
-        return new Style({
-          image: new CircleStyle({
-            radius,
-            fill: new Fill({ color }),
-            stroke: new Stroke({ color: '#ffffff', width: 1.5 })
-          })
-        })
-      },
+      style: feature => getPredictionIconStyle('risk', feature),
       zIndex: 30
     })
     riskLayer.set('module', 'prediction-warning')
@@ -471,29 +592,31 @@ function ensureLayers() {
   if (!hotspotLayer) {
     hotspotLayer = new VectorLayer({
       source: new VectorSource(),
-      style: feature => {
-        const riskLevel = normalizeRisk(feature.get('riskLevel'))
-        const predictedCount = Number(feature.get('predictedCount') || 0)
-        const radius = Math.max(6, Math.min(14, 6 + predictedCount * 1.6))
-        const color = riskLevel === 'high'
-          ? 'rgba(211, 47, 47, 0.82)'
-          : riskLevel === 'medium'
-            ? 'rgba(245, 124, 0, 0.8)'
-            : 'rgba(251, 192, 45, 0.78)'
-
-        return new Style({
-          image: new CircleStyle({
-            radius,
-            fill: new Fill({ color }),
-            stroke: new Stroke({ color: '#ffffff', width: 1.6 })
-          })
-        })
-      },
+      style: feature => getPredictionIconStyle('hotspot', feature),
       zIndex: 35
     })
     hotspotLayer.set('module', 'prediction-warning')
     hotspotLayer.set('name', 'hotspot')
     map.addLayer(hotspotLayer)
+  }
+
+  if (!boundaryLayer) {
+    boundaryLayer = new VectorLayer({
+      source: new VectorSource(),
+      style: new Style({
+        fill: new Fill({
+          color: 'rgba(139, 92, 246, 0.15)'
+        }),
+        stroke: new Stroke({
+          color: '#8b5cf6',
+          width: 2
+        })
+      }),
+      zIndex: 8
+    })
+    boundaryLayer.set('module', 'prediction-warning')
+    boundaryLayer.set('name', 'boundary')
+    map.addLayer(boundaryLayer)
   }
 
   if (!highlightLayer) {
@@ -513,6 +636,7 @@ function setLayerVisibility() {
   if (parksLayer) parksLayer.setVisible(activeMapLayers.value.includes('parks'))
   if (riskLayer) riskLayer.setVisible(activeMapLayers.value.includes('risk'))
   if (hotspotLayer) hotspotLayer.setVisible(activeMapLayers.value.includes('hotspot'))
+  if (boundaryLayer) boundaryLayer.setVisible(activeMapLayers.value.includes('boundary'))
 }
 
 function updateBaseLayerSource(layer, data, layerLabel) {
@@ -521,14 +645,22 @@ function updateBaseLayerSource(layer, data, layerLabel) {
   source.clear()
   if (!data) return
 
-  const features = geojsonFormat.readFeatures(data, {
-    dataProjection: 'EPSG:4326',
-    featureProjection: 'EPSG:3857'
-  })
-  features.forEach(feature => {
-    feature.set('layerLabel', layerLabel)
-  })
-  source.addFeatures(features)
+  try {
+    if (!data?.type || !data?.features || !Array.isArray(data.features)) {
+      console.warn(`[PredictionWarning] ${layerLabel} data is not valid GeoJSON FeatureCollection`)
+      return
+    }
+    const features = geojsonFormat.readFeatures(data, {
+      dataProjection: 'EPSG:4326',
+      featureProjection: 'EPSG:3857'
+    })
+    features.forEach(feature => {
+      feature.set('layerLabel', layerLabel)
+    })
+    source.addFeatures(features)
+  } catch (error) {
+    console.warn(`[PredictionWarning] ${layerLabel} readFeatures failed:`, error)
+  }
 }
 
 function updateRiskLayer() {
@@ -588,6 +720,51 @@ function updateHotspotLayer() {
   source.addFeatures(features)
 }
 
+function renderBoundaryLayer() {
+  if (!boundaryLayer) return
+  const source = boundaryLayer.getSource()
+  source.clear()
+
+  const isBoundaryActive = activeMapLayers.value.includes('boundary')
+  boundaryLayer.setVisible(isBoundaryActive)
+
+  if (!isBoundaryActive) return
+
+  const boundaries = mapLayerData.value.boundaries || []
+  boundaries.forEach(item => {
+    const geometry = item.geometry
+    if (!geometry || !geometry.type || !geometry.coordinates) return
+
+    let feature
+    if (geometry.type === 'Polygon') {
+      const coordinates = geometry.coordinates.map(ring =>
+        ring.map(coord => olProj.fromLonLat([Number(coord[0]), Number(coord[1])]))
+      )
+      feature = new Feature({
+        geometry: new Polygon(coordinates)
+      })
+    } else if (geometry.type === 'MultiPolygon') {
+      const coordinates = geometry.coordinates.map(polygon =>
+        polygon.map(ring =>
+          ring.map(coord => olProj.fromLonLat([Number(coord[0]), Number(coord[1])]))
+        )
+      )
+      feature = new Feature({
+        geometry: new MultiPolygon(coordinates)
+      })
+    }
+
+    if (feature) {
+      feature.setProperties({
+        id: item.id,
+        name: item.name,
+        layerLabel: '行政边界'
+      })
+      source.addFeature(feature)
+    }
+  })
+}
+
 function onMapReady(map) {
   if (olMapRef.value && mapClickHandler) {
     olMapRef.value.un('singleclick', mapClickHandler)
@@ -607,13 +784,39 @@ function onMapReady(map) {
   mapHoverHandler = evt => {
     if (evt.dragging) return
     let hasFeature = false
+    let hitFeature = null
+    let hitLayer = null
 
-    map.forEachFeatureAtPixel(evt.pixel, () => {
+    map.forEachFeatureAtPixel(evt.pixel, (feature, layer) => {
       hasFeature = true
+      hitFeature = feature
+      hitLayer = layer
       return true
     })
 
     if (viewport) viewport.style.cursor = hasFeature ? 'pointer' : ''
+
+    if (!hasFeature) {
+      if (!isCardPinned.value) {
+        hoverInfoCard.value = null
+      }
+      return
+    }
+
+    if (!isCardPinned.value) {
+      const layerLabel = hitFeature.get('layerLabel') || hitLayer?.get?.('name') || '图层'
+      const detailItems = buildPointDetailItems(hitFeature, layerLabel)
+      hoverInfoCard.value = {
+        eyebrow: layerLabel + '图层',
+        title: hitFeature.get('name') || hitFeature.get('NAME') || hitFeature.get('label') || layerLabel,
+        badge: hitLayer?.get?.('name') || '',
+        position: evt.pixel,
+        details: detailItems.slice(0, 6).map(item => ({
+          label: item.label,
+          value: item.value
+        }))
+      }
+    }
   }
 
   mapClickHandler = evt => {
@@ -627,8 +830,24 @@ function onMapReady(map) {
 
     if (!hitFeature) {
       mapBaseLayerRef.value?.clearHighlight?.()
-      hoverInfoCard.value = null
+      closeHoverCard()
       return evt
+    }
+
+    const geometry = hitFeature.getGeometry()
+    if (geometry) {
+      const center = geometry.getExtent ? getCenter(geometry.getExtent()) : geometry.getCoordinates()
+      const currentZoom = map.getView().getZoom()
+      const targetZoom = geometry.getType() === 'Point' ? Math.max(currentZoom + 1, 15) : Math.max(currentZoom, 14)
+      
+      map.getView().animate({
+        center: center,
+        zoom: targetZoom,
+        duration: 600,
+        easing: t => {
+          return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
+        }
+      })
     }
 
     const layerName = hitLayer?.get?.('name') || ''
@@ -645,9 +864,21 @@ function onMapReady(map) {
     })
 
     const layerLabel = hitFeature.get('layerLabel') || hitLayer?.get?.('name') || '图层'
-    pointDetailItems.value = buildPointDetailItems(hitFeature, layerLabel)
-    pointDetailVisible.value = pointDetailItems.value.length > 0
-    hoverInfoCard.value = null
+    const detailItems = buildPointDetailItems(hitFeature, layerLabel)
+    
+    setHoverCardPosition(evt.pixel)
+    
+    isCardPinned.value = true
+    hoverInfoCard.value = {
+      eyebrow: layerLabel + '图层',
+      title: hitFeature.get('name') || hitFeature.get('NAME') || hitFeature.get('label') || layerLabel,
+      badge: hitLayer?.get?.('name') || '',
+      position: hoverCardPosition.value,
+      details: detailItems.slice(0, 6).map(item => ({
+        label: item.label,
+        value: item.value
+      }))
+    }
     return evt
   }
 
@@ -668,6 +899,7 @@ function renderAllLayers() {
   updateBaseLayerSource(parksLayer, mapLayerData.value.parks, '公园')
   updateRiskLayer()
   updateHotspotLayer()
+  renderBoundaryLayer()
   setLayerVisibility()
 }
 
@@ -705,13 +937,14 @@ async function fetchSuperMapPredictionData() {
 async function fetchMapLayerData() {
   mapLoading.value = true
   try {
-    const [localResponse, supermapResponse] = await Promise.all([
+    const [localResponse, supermapResponse, spatialResponse] = await Promise.all([
       Promise.all([
         mapApi.getRoads(),
         mapApi.getHospitals(),
         mapApi.getParks()
       ]),
-      fetchSuperMapPredictionData()
+      fetchSuperMapPredictionData(),
+      spatialApi.getSpatialData().catch(() => null)
     ])
 
     const [roadsRes, hospitalsRes, parksRes] = localResponse
@@ -727,15 +960,22 @@ async function fetchMapLayerData() {
 
     const hospitalsData = hospitalsRes?.data || hospitalsRes || []
     const parksData = parksRes?.data || parksRes || []
+    const boundariesData = spatialResponse?.data?.boundaries || spatialResponse?.boundaries || []
 
     mapLayerData.value = {
       roads: roadsRes?.data || roadsRes,
       hospitals: [...normalizeRows(hospitalsData), ...normalizeRows(supermapResponse.hospitals)],
-      parks: [...normalizeRows(parksData), ...normalizeRows(supermapResponse.parks)]
+      parks: [...normalizeRows(parksData), ...normalizeRows(supermapResponse.parks)],
+      boundaries: boundariesData
     }
     renderAllLayers()
   } catch (error) {
-    console.error('fetch map layers failed:', error)
+    if (error?.code === 'ERR_CANCELED' || error?.message === 'canceled') return
+    console.error('[PredictionWarning] fetch map layers failed:', error)
+    console.error('[PredictionWarning] error code:', error?.code)
+    console.error('[PredictionWarning] error message:', error?.message)
+    console.error('[PredictionWarning] error response:', error?.response)
+    console.error('[PredictionWarning] error config:', error?.config)
     ElMessage.error('加载地图图层失败')
   } finally {
     mapLoading.value = false
@@ -788,13 +1028,7 @@ function setHighlight(lng, lat) {
   const marker = new Feature({
     geometry: new Point(coordinate)
   })
-  marker.setStyle(new Style({
-    image: new CircleStyle({
-      radius: 9,
-      fill: new Fill({ color: '#fb8c00' }),
-      stroke: new Stroke({ color: '#ffffff', width: 2 })
-    })
-  }))
+  marker.setStyle(getPredictionIconStyle('highlight', marker))
   source.addFeature(marker)
   mapBaseLayerRef.value?.highlightLonLat?.(lng, lat, {
     color: '#7c3aed',
@@ -817,6 +1051,7 @@ function handleHotspotRowClick(row) {
 watch([activeMapLayers, riskFilter], () => {
   updateRiskLayer()
   updateHotspotLayer()
+  renderBoundaryLayer()
   setLayerVisibility()
 }, { deep: true })
 
@@ -886,6 +1121,56 @@ onUnmounted(() => {
   font-size: 18px;
   font-weight: 600;
   color: #111827;
+}
+
+.map-chip-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.map-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 16px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  border: 1px solid rgba(15, 23, 42, 0.15);
+  background: rgba(255, 255, 255, 0.85);
+  color: #4b5563;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.map-chip:hover {
+  background: rgba(255, 255, 255, 1);
+  border-color: rgba(59, 130, 246, 0.3);
+  color: #374151;
+}
+
+.map-chip--active {
+  background: rgba(59, 130, 246, 0.1);
+  border-color: rgba(59, 130, 246, 0.4);
+  color: #2563eb;
+}
+
+.map-chip__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+}
+
+.map-chip__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
 }
 </style>
 

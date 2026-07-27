@@ -9,22 +9,24 @@ const { WebSocketServer } = require('ws');
 const path = require('path');
 
 const db = require('./config/database');
-const authRoutes = require('./routes/auth.routes');
-const elderlyRoutes = require('./routes/elderly.routes');
-const emergencyRoutes = require('./routes/emergency.routes');
-const facilityRoutes = require('./routes/facility.routes');
-const staffRoutes = require('./routes/staff.routes');
-const dashboardRoutes = require('./routes/dashboard.routes');
-const mapRoutes = require('./routes/map.routes');
-const alarmRoutes = require('./routes/alarm.routes');
-const dispatchRoutes = require('./routes/dispatch.routes');
-const knowledgeRoutes = require('./routes/knowledge.routes');
-const predictionRoutes = require('./routes/prediction.routes');
-const maddpgRoutes = require('./routes/maddpg.routes');
-const coverageRoutes = require('./routes/coverage.routes');
-const spatialRoutes = require('./routes/spatial.routes');
-const adminRoutes = require('./routes/admin.routes');
-const assistantRoutes = require('./routes/assistant.routes');
+const authRoutes = require('./routes/auth/auth');
+const elderlyRoutes = require('./routes/business/elderly');
+const emergencyRoutes = require('./routes/business/emergency');
+const facilityRoutes = require('./routes/business/facility');
+const staffRoutes = require('./routes/business/staff');
+const dashboardRoutes = require('./routes/analytics/dashboard');
+const mapRoutes = require('./routes/map/map');
+const alarmRoutes = require('./routes/business/alarm');
+const dispatchRoutes = require('./routes/business/dispatch');
+const familyRoutes = require('./routes/business/family');
+const fenceRoutes = require('./routes/business/fence');
+const knowledgeRoutes = require('./routes/ai/knowledge');
+const predictionRoutes = require('./routes/analytics/prediction');
+const maddpgRoutes = require('./routes/analytics/maddpg');
+const coverageRoutes = require('./routes/analytics/coverage');
+const spatialRoutes = require('./routes/map/spatial');
+const adminRoutes = require('./routes/admin/admin');
+const assistantRoutes = require('./routes/ai/assistant');
 
 const app = express();
 const server = createServer(app);
@@ -41,10 +43,22 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 const limiter = rateLimit({
     windowMs: 15 * 60 * 1000,
-    max: 1000,
+    max: 5000,
+    standardHeaders: true,
+    legacyHeaders: false,
     message: { error: '请求过于频繁，请稍后再试' }
 });
 app.use('/api/', limiter);
+
+// Stricter limit on auth endpoints to mitigate brute-force attempts
+const authLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 50,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: '登录尝试过于频繁，请稍后再试' }
+});
+app.use('/api/auth', authLimiter);
 
 app.use('/api/auth', authRoutes);
 app.use('/api/elderly', elderlyRoutes);
@@ -55,6 +69,8 @@ app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/map', mapRoutes);
 app.use('/api/alarm', alarmRoutes);
 app.use('/api/dispatch', dispatchRoutes);
+app.use('/api/family-members', familyRoutes);
+app.use('/api/fences', fenceRoutes);
 app.use('/api/knowledge', knowledgeRoutes);
 app.use('/api/prediction', predictionRoutes);
 app.use('/api/maddpg', maddpgRoutes);
@@ -109,19 +125,20 @@ function handleWebSocketMessage(ws, data, clients) {
             ws.subscriptions.push(data.channel);
             break;
         case 'alarm':
-            broadcastToAll(clients, { type: 'alarm', data: data.payload });
+            broadcastToAll({ type: 'alarm', data: data.payload });
             break;
         case 'location_update':
-            broadcastToAll(clients, { type: 'location_update', data: data.payload });
+            broadcastToAll({ type: 'location_update', data: data.payload });
             break;
         default:
             ws.send(JSON.stringify({ type: 'echo', data }));
     }
 }
 
-function broadcastToAll(clients, message) {
+function broadcastToAll(message) {
+    if (!global.wsClients) return;
     const messageStr = JSON.stringify(message);
-    clients.forEach((client) => {
+    global.wsClients.forEach((client) => {
         if (client.readyState === 1) {
             client.send(messageStr);
         }

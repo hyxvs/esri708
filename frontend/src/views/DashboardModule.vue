@@ -1,45 +1,14 @@
 <template>
   <div class="dashboard-page">
-    <header class="dashboard-header">
-      <div class="header-left">
-        <h1>养老服务治理平台</h1>
-        <nav class="main-nav">
-          <router-link to="/dashboard" class="nav-item nav-item--primary">
-            <span class="nav-item__icon">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <rect x="3" y="3" width="7" height="7" rx="1"/>
-                <rect x="14" y="3" width="7" height="7" rx="1"/>
-                <rect x="3" y="14" width="7" height="7" rx="1"/>
-                <rect x="14" y="14" width="7" height="7" rx="1"/>
-              </svg>
-            </span>
-            <span class="nav-item__text">综合驾驶舱</span>
-          </router-link>
-          <router-link to="/spatial-governance" class="nav-item">空间治理</router-link>
-          <router-link to="/prediction-warning" class="nav-item">预测预警</router-link>
-          <router-link to="/emergency-response" class="nav-item">应急响应</router-link>
-          <router-link to="/service-coverage" class="nav-item">服务覆盖</router-link>
-          <router-link to="/admin" class="nav-item">后台管理</router-link>
-        </nav>
-      </div>
-      <div class="header-right">
-        <span class="clock">{{ currentTime }}</span>
-        <el-dropdown @command="handleCommand">
-          <span class="user-chip">{{ authStore.user && authStore.user.name ? authStore.user.name : '管理员' }}</span>
-          <template #dropdown>
-            <el-dropdown-menu>
-              <el-dropdown-item command="logout">退出登录</el-dropdown-item>
-            </el-dropdown-menu>
-          </template>
-        </el-dropdown>
-      </div>
-    </header>
-
+    <PageHeader />
     <main class="dashboard-main">
       <AnalysisMapShell
         title="综合驾驶舱"
         :show-header="false"
+        :show-module-nav="false"
         :show-bottom-footer="true"
+        :default-tools-open="false"
+        :default-side-collapsed="true"
         left-panel-width="360px"
         right-panel-width="360px"
         min-map-height="640px"
@@ -71,10 +40,6 @@
             清除筛选
           </ToolbarActionButton>
 
-          <ToolbarActionButton size="small" :icon="playbackRunning ? 'stop' : 'playback'" :type="playbackRunning ? 'danger' : 'warning'" @click="togglePlayback">
-            {{ playbackRunning ? '停止回放' : '告警回放' }}
-          </ToolbarActionButton>
-
           <ToolbarActionButton size="small" icon="refresh" type="primary" :loading="refreshing" @click="manualRefresh">
             刷新数据
           </ToolbarActionButton>
@@ -94,8 +59,9 @@
             <MapHoverInfoCard
               :info="hoverInfoCard"
               :position="hoverCardPosition"
-              closable
+              :closable="isCardPinned"
               @close="clearHoverCard"
+              @position-update="handleCardPositionUpdate"
             />
             <div class="map-topbar">
               <div class="map-title-group">
@@ -111,41 +77,10 @@
                   :class="{ 'map-chip--active': chip.visible }"
                   @click="toggleLayerVisibility(chip.key)"
                 >
-                  <span class="map-chip__dot" :style="{ background: chip.color }"></span>
+                  <span v-if="chip.iconPath" class="map-chip__icon" v-html="buildLegendIcon(chip.color, chip.iconPath)"></span>
+                  <span v-else class="map-chip__dot" :style="{ background: chip.color }"></span>
                   <span>{{ chip.label }}</span>
                 </button>
-              </div>
-            </div>
-            <div class="map-badge">
-              <span>时间窗口: {{ timeWindowLabel }}</span>
-              <span>{{ spatialFilterGeometry ? '空间筛选已生效' : '全域动态监测' }}</span>
-              <span v-if="playbackRunning">回放中 {{ playbackIndex + 1 }}/{{ playbackRows.length }}</span>
-            </div>
-            <div class="timeline-strip">
-              <div class="timeline-row">
-                <span class="timeline-label">时间范围</span>
-                <el-slider
-                  v-model="timeWindowStep"
-                  :min="0"
-                  :max="2"
-                  :step="1"
-                  :show-tooltip="false"
-                  :marks="timeWindowMarks"
-                  @change="handleTimeWindowStepChange"
-                />
-              </div>
-              <div class="timeline-row">
-                <span class="timeline-label">告警回放进度</span>
-                <el-slider
-                  v-model="playbackScrubber"
-                  :min="0"
-                  :max="playbackMax"
-                  :step="1"
-                  :show-tooltip="false"
-                  :disabled="playbackMax === 0"
-                  @input="handlePlaybackScrub"
-                />
-                <span class="timeline-indicator">{{ playbackIndicator }}</span>
               </div>
             </div>
           </div>
@@ -347,28 +282,6 @@
                 </div>
               </div>
             </section>
-
-            <section class="section-card ops-section-card">
-              <div class="section-header">
-                <h3 class="section-title">最新服务动态</h3>
-                <span class="section-subtitle">Top {{ recentDynamics.length }}</span>
-              </div>
-              <div class="activity-list">
-                <button
-                  v-for="item in recentDynamics"
-                  :key="item.id"
-                  type="button"
-                  class="activity-row"
-                  @click="handleAlarmRowClick(item)"
-                >
-                  <span class="activity-row__time">{{ formatTime(item.trigger_time) }}</span>
-                  <span class="activity-row__content">
-                    {{ item.elderly_name || '未关联老人' }} {{ item.type || '触发事件' }}
-                  </span>
-                  <span class="activity-row__action">查看</span>
-                </button>
-              </div>
-            </section>
           </div>
         </template>
 
@@ -404,7 +317,8 @@
           class="layer-row"
         >
           <div class="layer-main">
-            <span class="legend-swatch" :style="{ background: item.legendColor }"></span>
+            <span v-if="item.iconPath" class="legend-icon" v-html="buildLegendIcon(item.legendColor, item.iconPath)"></span>
+            <span v-else class="legend-swatch" :style="{ background: item.legendColor }"></span>
             <span class="layer-name">{{ item.label }}</span>
             <span class="layer-legend">{{ item.legendText }}</span>
           </div>
@@ -430,60 +344,6 @@
       </div>
     </el-drawer>
 
-    <el-drawer
-      v-model="pointDetailVisible"
-      title="点详情查看"
-      size="460px"
-      destroy-on-close
-    >
-      <template v-if="pointDetailData">
-        <el-descriptions :column="1" border size="small">
-          <el-descriptions-item
-            v-for="item in pointBasicItems"
-            :key="item.label"
-            :label="item.label"
-          >
-            {{ item.value }}
-          </el-descriptions-item>
-        </el-descriptions>
-
-        <div class="detail-section">
-          <div class="detail-title">最近告警</div>
-          <el-table
-            :data="pointDetailData.recentAlarms || []"
-            size="small"
-            max-height="220"
-            @row-click="handleAlarmRowClick"
-          >
-            <el-table-column prop="type" label="告警类型" width="110" />
-            <el-table-column prop="level" label="告警等级" width="80" />
-            <el-table-column prop="status" label="状态" width="90" />
-            <el-table-column prop="trigger_time" label="触发时间" min-width="130">
-              <template #default="{ row }">
-                {{ formatTime(row.trigger_time) }}
-              </template>
-            </el-table-column>
-          </el-table>
-        </div>
-
-        <div v-if="pointDetailCoverageItems.length" class="detail-section">
-          <div class="detail-title">服务半径与覆盖</div>
-          <el-descriptions :column="1" border size="small">
-            <el-descriptions-item
-              v-for="item in pointDetailCoverageItems"
-              :key="item.label"
-              :label="item.label"
-            >
-              {{ item.value }}
-            </el-descriptions-item>
-          </el-descriptions>
-        </div>
-      </template>
-      <div v-else class="empty-detail">暂无点详情</div>
-      <template #footer>
-        <el-button @click="pointDetailVisible = false">关闭</el-button>
-      </template>
-    </el-drawer>
   </div>
 </template>
 <script setup>
@@ -502,29 +362,28 @@ import Style from 'ol/style/Style'
 import Fill from 'ol/style/Fill'
 import Stroke from 'ol/style/Stroke'
 import Text from 'ol/style/Text'
-import { Circle as CircleStyle } from 'ol/style'
+import { Circle as CircleStyle, Icon } from 'ol/style'
 import Draw, { createBox } from 'ol/interaction/Draw'
 import Modify from 'ol/interaction/Modify'
 import Snap from 'ol/interaction/Snap'
 import { createEmpty, extend, isEmpty } from 'ol/extent'
-import AnalysisMapShell from '@/components/AnalysisMapShell.vue'
-import MapBaseLayer from '@/components/MapBaseLayer.vue'
-import MapHoverInfoCard from '@/components/MapHoverInfoCard.vue'
-import StatsChartPanel from '@/components/StatsChartPanel.vue'
-import ToolbarActionButton from '@/components/ToolbarActionButton.vue'
+import AnalysisMapShell from '@/components/layout/AnalysisMapShell.vue'
+import PageHeader from '@/components/layout/PageHeader.vue'
+import MapBaseLayer from '@/components/map/MapBaseLayer.vue'
+import MapHoverInfoCard from '@/components/map/MapHoverInfoCard.vue'
+import StatsChartPanel from '@/components/ui/StatsChartPanel.vue'
+import ToolbarActionButton from '@/components/ui/ToolbarActionButton.vue'
 import { useAuthStore } from '@/stores/auth'
-import { dashboardApi } from '@/api/dashboard'
+import { dashboardApi } from '@/api'
 
 const router = useRouter()
 const authStore = useAuthStore()
 const geojsonFormat = new GeoJSON()
 
-const baseMap = ref('dark')
+const baseMap = ref('standard')
 const timeWindow = ref('24h')
 const drawMode = ref('none')
 const activeSideTab = ref('alarms')
-
-const currentTime = ref('')
 const overview = ref({})
 const realtimeStatus = ref({})
 const refreshing = ref(false)
@@ -539,15 +398,10 @@ const spatialFilterGeometry = ref(null)
 const selectionSummary = ref(null)
 const drawFeatureCount = ref(0)
 
-const pointDetailVisible = ref(false)
-const pointDetailData = ref(null)
 const hoverInfoCard = ref(null)
 const hoverCardPosition = ref({ x: 18, y: 96 })
+const isCardPinned = ref(false)
 
-const playbackRunning = ref(false)
-const playbackIndex = ref(0)
-const playbackTimer = ref(null)
-const playbackScrubber = ref(0)
 const timeWindowStep = ref(0)
 
 const timeWindowMarks = {
@@ -560,12 +414,13 @@ let mapMoveHandler = null
 let mapClickHandler = null
 let mapHoverHandler = null
 let mapLeaveHandler = null
-let clockTimer = null
+
 let drawInteraction = null
 let modifyInteraction = null
 let snapInteraction = null
 let lastLayerRequestId = 0
 let mapLayerAbortController = null
+let lastMapLayerRequestKey = null
 let hoverDetailToken = 0
 let currentHoverDetailKey = ''
 
@@ -574,14 +429,14 @@ const pointStyleCache = new Map()
 const hoverDetailCache = new Map()
 
 const layerConfigs = ref([
-  { key: 'elderly', label: '老人', visible: true, opacity: 0.95, legendColor: '#1976d2', legendText: '点' },
-  { key: 'facility', label: '设施', visible: true, opacity: 0.95, legendColor: '#2e7d32', legendText: '点' },
-  { key: 'community', label: '社区', visible: true, opacity: 0.95, legendColor: '#f57c00', legendText: '点' },
-  { key: 'hospital', label: '医院', visible: true, opacity: 0.95, legendColor: '#d32f2f', legendText: '点' },
-  { key: 'alarms', label: '告警', visible: true, opacity: 1, legendColor: '#ef5350', legendText: '点' },
-  { key: 'serviceAreas', label: '服务覆盖面', visible: false, opacity: 0.62, legendColor: 'rgba(33, 150, 243, 0.30)', legendText: '合并面' },
-  { key: 'blindAreas', label: '盲区', visible: true, opacity: 0.85, legendColor: 'rgba(233, 30, 99, 0.35)', legendText: '面' },
-  { key: 'emergencyTracks', label: '应急轨迹', visible: true, opacity: 0.9, legendColor: '#7b1fa2', legendText: '线' }
+  { key: 'elderly', label: '老人', visible: true, opacity: 0.95, legendColor: '#1976d2', legendText: '点', iconPath: '<circle cx="12" cy="8" r="5"/><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>' },
+  { key: 'facility', label: '设施', visible: true, opacity: 0.95, legendColor: '#2e7d32', legendText: '点', iconPath: '<path d="M3 21V5h2v16H3zm4-16v16h2V5H7zm4-2h2v18h-2V3zm4 2v16h2V5h-2zm4-2h2v18h-2V3z"/>' },
+  { key: 'community', label: '社区', visible: true, opacity: 0.95, legendColor: '#f57c00', legendText: '点', iconPath: '<circle cx="8" cy="8" r="4"/><circle cx="16" cy="8" r="4"/><circle cx="12" cy="16" r="4"/>' },
+  { key: 'hospital', label: '医院', visible: true, opacity: 0.95, legendColor: '#d32f2f', legendText: '点', iconPath: '<path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 14l-5-5 1.41-1.41L12 14.17l6.59-6.59L20 8l-8 8z"/>' },
+  { key: 'alarms', label: '告警', visible: true, opacity: 1, legendColor: '#ef5350', legendText: '点', iconPath: '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/>' },
+  { key: 'serviceAreas', label: '服务覆盖面', visible: false, opacity: 0.62, legendColor: 'rgba(33, 150, 243, 0.30)', legendText: '合并面', iconPath: '' },
+  { key: 'blindAreas', label: '盲区', visible: true, opacity: 0.85, legendColor: 'rgba(233, 30, 99, 0.35)', legendText: '面', iconPath: '' },
+  { key: 'emergencyTracks', label: '应急轨迹', visible: true, opacity: 0.9, legendColor: '#7b1fa2', legendText: '线', iconPath: '' }
 ])
 
 const mapLayers = {}
@@ -666,12 +521,12 @@ const riskRankingRows = computed(() => {
 
 const mapLayerChips = computed(() => {
   const chipConfigs = [
-    { key: 'elderly', label: '老人', color: '#43cfff' },
-    { key: 'facility', label: '养老机构', color: '#4be0b5' },
-    { key: 'community', label: '社区服务中心', color: '#ffb85c' },
-    { key: 'hospital', label: '医疗机构', color: '#ff7f7f' },
-    { key: 'alarms', label: '告警', color: '#ff5f70' },
-    { key: 'serviceAreas', label: '覆盖面', color: '#6b87ff' }
+    { key: 'elderly', label: '老人', color: '#1976d2', iconPath: '<circle cx="12" cy="8" r="5"/><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>' },
+    { key: 'facility', label: '养老机构', color: '#4be0b5', iconPath: '<path d="M3 21V5h2v16H3zm4-16v16h2V5H7zm4-2h2v18h-2V3zm4 2v16h2V5h-2zm4-2h2v18h-2V3z"/>' },
+    { key: 'community', label: '社区服务中心', color: '#ffb85c', iconPath: '<circle cx="8" cy="8" r="4"/><circle cx="16" cy="8" r="4"/><circle cx="12" cy="16" r="4"/>' },
+    { key: 'hospital', label: '医疗机构', color: '#ff7f7f', iconPath: '<path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 14l-5-5 1.41-1.41L12 14.17l6.59-6.59L20 8l-8 8z"/>' },
+    { key: 'alarms', label: '告警', color: '#ff5f70', iconPath: '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/>' },
+    { key: 'serviceAreas', label: '覆盖面', color: '#6b87ff', iconPath: '' }
   ]
   return chipConfigs.map(item => ({
     ...item,
@@ -719,36 +574,44 @@ const recentAlarmRows = computed(() => {
     .slice(0, 50)
 })
 
-const playbackRows = computed(() => {
-  return [...recentAlarmRows.value]
-    .filter(item => item.lng != null && item.lat != null)
-    .sort((a, b) => dayjs(a.trigger_time).valueOf() - dayjs(b.trigger_time).valueOf())
-})
+const pointBasicLabelMap = {
+  id: 'ID',
+  name: '名称',
+  type: '类型',
+  phone: '电话',
+  address: '地址',
+  lng: '经度',
+  lat: '纬度',
+  elderly_name: '老人姓名',
+  elderlyName: '老人姓名',
+  facility_name: '设施名称',
+  facilityName: '设施名称',
+  community_name: '社区名称',
+  communityName: '社区名称',
+  hospital_name: '医院名称',
+  hospitalName: '医院名称',
+  risk_level: '风险等级',
+  riskLevel: '风险等级',
+  status: '状态',
+  phone_number: '电话号码',
+  phoneNumber: '电话号码'
+}
 
-const playbackMax = computed(() => Math.max(playbackRows.value.length - 1, 0))
+const pointCoverageLabelMap = {
+  facilityId: '设施ID',
+  facilityType: '设施类型',
+  facilityName: '设施名称',
+  serviceRadius: '服务半径',
+  coverageRate: '覆盖率',
+  avgDistanceToElderly: '平均距离',
+  elderlyCount: '老人数量',
+  nearestFacilityDistance: '最近设施距离',
+  inServiceRange: '是否在服务范围',
+  withinService: '服务覆盖内'
+}
 
-const playbackIndicator = computed(() => {
-  if (!playbackRows.value.length) return '0/0'
-  return `${Math.min(playbackScrubber.value + 1, playbackRows.value.length)}/${playbackRows.value.length}`
-})
-
-const pointBasicItems = computed(() => {
-  if (!pointDetailData.value?.basic) return []
-  const basic = pointDetailData.value.basic
-  return Object.keys(basic).map(key => ({
-    label: key,
-    value: formatValue(basic[key])
-  }))
-})
-
-const pointDetailCoverageItems = computed(() => {
-  const coverage = pointDetailData.value?.coverage
-  if (!coverage || typeof coverage !== 'object') return []
-  return Object.keys(coverage).map(key => ({
-    label: key,
-    value: formatValue(coverage[key])
-  }))
-})
+const getBasicLabel = key => pointBasicLabelMap[key] || key
+const getCoverageLabel = key => pointCoverageLabelMap[key] || key
 
 function normalizeSummary(summary) {
   return {
@@ -813,6 +676,11 @@ function setHoverCardPosition(pixel) {
 function clearHoverCard() {
   hoverInfoCard.value = null
   currentHoverDetailKey = ''
+  isCardPinned.value = false
+}
+
+function handleCardPositionUpdate(position) {
+  hoverCardPosition.value = position
 }
 
 function createHoverInfo({ eyebrow, title, badge, metrics = [], details = [] }) {
@@ -1006,16 +874,6 @@ function handleTimeWindowStepChange(step) {
   }
 }
 
-function updateClock() {
-  currentTime.value = dayjs().format('YYYY-MM-DD HH:mm:ss')
-}
-
-function handleCommand(command) {
-  if (command !== 'logout') return
-  authStore.logout()
-  router.push('/login')
-}
-
 function formatTime(value) {
   if (!value) return '-'
   return dayjs(value).format('MM-DD HH:mm')
@@ -1071,6 +929,135 @@ function createMapLayer(layerKey) {
   return layer
 }
 
+function buildIconSvg(layerKey, feature) {
+  const props = feature.getProperties() || {}
+  
+  const iconDefs = {
+    elderly: {
+      baseColor: '#1976d2',
+      icons: {
+        default: '<circle cx="12" cy="8" r="5"/><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>',
+        high: '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/>',
+        medium: '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 15l-5-5 1.41-1.41L12 14.17l6.59-6.59L20 8l-8 8z"/>',
+        low: '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l5.59-5.59L17 8l-7 7z"/>'
+      }
+    },
+    facility: {
+      baseColor: '#2e7d32',
+      icons: {
+        default: '<path d="M3 21V5h2v16H3zm4-16v16h2V5H7zm4-2h2v18h-2V3zm4 2v16h2V5h-2zm4-2h2v18h-2V3z"/>',
+        nursing: '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/>',
+        dayCare: '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15h-2v-6h2v6zm0-8h-2V7h2v2z"/>',
+        rehabilitation: '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 15l-5-5 1.41-1.41L11 14.17l6.59-6.59L19 8l-8 8z"/>'
+      }
+    },
+    community: {
+      baseColor: '#f57c00',
+      icons: {
+        default: '<circle cx="8" cy="8" r="4"/><circle cx="16" cy="8" r="4"/><circle cx="12" cy="16" r="4"/>',
+        center: '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17l-4-4 1.41-1.41L11 14.17l6.59-6.59L19 8l-8 8z"/>',
+        station: '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/>'
+      }
+    },
+    hospital: {
+      baseColor: '#d32f2f',
+      icons: {
+        default: '<path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 14l-5-5 1.41-1.41L12 14.17l6.59-6.59L20 8l-8 8z"/>',
+        clinic: '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15h-2v-6h2v6zm0-8h-2V7h2v2z"/>',
+        pharmacy: '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 17h-2v-2h2v2zm2.07-7.75l-.9.92C13.45 12.9 13 13.5 13 15h-2v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26c.37-.36.59-.86.59-1.41 0-1.1-.9-2-2-2s-2 .9-2 2H8c0-2.21 1.79-4 4-4s4 1.79 4 4c0 .88-.36 1.68-.93 2.25z"/>'
+      }
+    },
+    alarms: {
+      baseColor: '#ef5350',
+      icons: {
+        default: '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/>',
+        high: '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/><path d="M12 6v6l4 2"/>',
+        medium: '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/><path d="M12 6v6l4 2"/>',
+        low: '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/><path d="M12 6v6l4 2"/>'
+      }
+    },
+    draw: {
+      baseColor: '#f9a825',
+      icons: {
+        default: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>'
+      }
+    },
+    highlight: {
+      baseColor: '#f9a825',
+      icons: {
+        default: '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/>'
+      }
+    }
+  }
+
+  const def = iconDefs[layerKey] || iconDefs.elderly
+  let iconType = 'default'
+  let color = def.baseColor
+
+  if (layerKey === 'elderly') {
+    const riskLevel = String(props.risk_level || props.alarm_level || props.riskLevel || '').toLowerCase()
+    if (riskLevel.includes('高') || riskLevel.includes('high') || riskLevel.includes('red')) {
+      iconType = 'high'
+      color = '#b71c1c'
+    } else if (riskLevel.includes('中') || riskLevel.includes('medium') || riskLevel.includes('orange') || riskLevel.includes('橙')) {
+      iconType = 'medium'
+      color = '#ef6c00'
+    } else if (riskLevel.includes('低') || riskLevel.includes('low') || riskLevel.includes('yellow') || riskLevel.includes('黄')) {
+      iconType = 'low'
+      color = '#fbc02d'
+    }
+  } else if (layerKey === 'facility') {
+    const facilityType = String(props.type || props.facility_type || props.facilityType || '').toLowerCase()
+    if (facilityType.includes('养老') || facilityType.includes('nursing')) {
+      iconType = 'nursing'
+    } else if (facilityType.includes('日间') || facilityType.includes('day')) {
+      iconType = 'dayCare'
+    } else if (facilityType.includes('康复') || facilityType.includes('rehab')) {
+      iconType = 'rehabilitation'
+    }
+  } else if (layerKey === 'community') {
+    const communityType = String(props.type || props.community_type || '').toLowerCase()
+    if (communityType.includes('中心') || communityType.includes('center')) {
+      iconType = 'center'
+    } else if (communityType.includes('站') || communityType.includes('station')) {
+      iconType = 'station'
+    }
+  } else if (layerKey === 'hospital') {
+    const hospitalType = String(props.type || props.hospital_type || '').toLowerCase()
+    if (hospitalType.includes('诊所') || hospitalType.includes('clinic')) {
+      iconType = 'clinic'
+    } else if (hospitalType.includes('药房') || hospitalType.includes('pharmacy')) {
+      iconType = 'pharmacy'
+    }
+  } else if (layerKey === 'alarms') {
+    const level = String(props.level || props.alarm_level || props.riskLevel || '').toLowerCase()
+    if (level.includes('高') || level.includes('high') || level.includes('critical') || level.includes('major') || level.includes('red')) {
+      iconType = 'high'
+      color = '#b71c1c'
+    } else if (level.includes('中') || level.includes('medium') || level.includes('orange') || level.includes('橙')) {
+      iconType = 'medium'
+      color = '#ef6c00'
+    } else {
+      iconType = 'low'
+      color = '#fbc02d'
+    }
+  }
+
+  const iconContent = def.icons[iconType] || def.icons.default
+  const filledIcon = iconContent.replace(/<path/g, `<path fill="${color}" stroke="${color}"`).replace(/<circle/g, `<circle fill="${color}"`).replace(/<polyline/g, `<polyline stroke="${color}"`).replace(/<line/g, `<line stroke="${color}"`)
+  const svg = `<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="28" height="28"><g transform="translate(4,4) scale(0.67)">${filledIcon}</g></svg>`
+  return {
+    src: 'data:image/svg+xml,' + encodeURIComponent(svg),
+    color,
+    iconType
+  }
+}
+
+function buildLegendIcon(color, iconPath) {
+  const filledPath = iconPath.replace(/<path/g, `<path fill="${color}" stroke="${color}"`).replace(/<circle/g, `<circle fill="${color}"`).replace(/<polyline/g, `<polyline stroke="${color}"`).replace(/<line/g, `<line stroke="${color}"`)
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20"><g transform="translate(4,4) scale(0.67)">${filledPath}</g></svg>`
+}
+
 function buildPointStyle(layerKey, feature) {
   const isCluster = Boolean(feature.get('isCluster'))
   if (isCluster) {
@@ -1100,35 +1087,40 @@ function buildPointStyle(layerKey, feature) {
     return cachedStyle
   }
 
-  let color = '#1976d2'
-  let radius = 5
-  if (layerKey === 'facility') color = '#2e7d32'
-  if (layerKey === 'community') color = '#f57c00'
-  if (layerKey === 'hospital') color = '#d32f2f'
-  if (layerKey === 'alarms') {
-    radius = 6
-    const level = String(feature.get('level') || '').toLowerCase()
-    if (level.includes('高') || level.includes('high') || level.includes('critical') || level.includes('major') || level.includes('red')) {
-      color = '#b71c1c'
-    } else if (level.includes('橙') || level.includes('中') || level.includes('orange') || level.includes('medium')) {
-      color = '#ef6c00'
-    } else {
-      color = '#fbc02d'
-    }
-  }
-
-  const pointCacheKey = `${layerKey}:${color}:${radius}`
+  const { src, color, iconType } = buildIconSvg(layerKey, feature)
+  const pointCacheKey = `${layerKey}:${iconType}:${color}`
+  
   if (!pointStyleCache.has(pointCacheKey)) {
     pointStyleCache.set(pointCacheKey, new Style({
-      image: new CircleStyle({
-        radius,
-        fill: new Fill({ color }),
-        stroke: new Stroke({ color: '#ffffff', width: 1.5 })
+      image: new Icon({
+        src,
+        width: 28,
+        height: 28,
+        anchor: [0.5, 0.5]
       })
     }))
   }
 
   return pointStyleCache.get(pointCacheKey)
+}
+
+function getDashboardIconStyle(layerType) {
+  const dummyFeature = new Feature()
+  const { src, color, iconType } = buildIconSvg(layerType, dummyFeature)
+  const cacheKey = `${layerType}:${iconType}:${color}`
+  
+  if (!pointStyleCache.has(cacheKey)) {
+    pointStyleCache.set(cacheKey, new Style({
+      image: new Icon({
+        src,
+        width: 28,
+        height: 28,
+        anchor: [0.5, 0.5]
+      })
+    }))
+  }
+  
+  return pointStyleCache.get(cacheKey)
 }
 
 function ensureMapLayers() {
@@ -1160,14 +1152,17 @@ function ensureMapLayers() {
     drawLayer = new VectorLayer({
       source: drawSource,
       zIndex: 380,
-      style: new Style({
-        fill: new Fill({ color: 'rgba(255, 235, 59, 0.24)' }),
-        stroke: new Stroke({ color: '#f9a825', width: 2 }),
-        image: new CircleStyle({
-          radius: 5,
-          fill: new Fill({ color: '#f9a825' })
+      style: feature => {
+        const geometry = feature.getGeometry()
+        const type = geometry?.getType?.()
+        if (type === 'Point' || type === 'MultiPoint') {
+          return getDashboardIconStyle('draw')
+        }
+        return new Style({
+          fill: new Fill({ color: 'rgba(255, 235, 59, 0.24)' }),
+          stroke: new Stroke({ color: '#f9a825', width: 2 })
         })
-      })
+      }
     })
     drawLayer.set('module', 'dashboard')
     drawLayer.set('layerKey', 'draw')
@@ -1263,13 +1258,7 @@ function highlightPoint(lng, lat, color = '#fb8c00') {
   const marker = new Feature({
     geometry: new Point(coordinate)
   })
-  marker.setStyle(new Style({
-    image: new CircleStyle({
-      radius: 10,
-      fill: new Fill({ color }),
-      stroke: new Stroke({ color: '#ffffff', width: 2 })
-    })
-  }))
+  marker.setStyle(getDashboardIconStyle('highlight'))
   source.addFeature(marker)
 }
 
@@ -1352,7 +1341,7 @@ const debouncedFetchLayers = debounce(async () => {
   await fetchMapLayersByViewport()
 }, 320)
 
-async function fetchMapLayersByViewport() {
+async function fetchMapLayersByViewport(force = false) {
   const map = olMapRef.value
   if (!map) return
   const bbox = getCurrentBbox()
@@ -1364,6 +1353,18 @@ async function fetchMapLayersByViewport() {
     renderMapLayers(false)
     return
   }
+
+  const requestKey = JSON.stringify({
+    bbox: bbox.map(v => Number(Number(v).toFixed(5))),
+    zoom: Math.round(map.getView().getZoom() || 12),
+    windowHours: timeWindowToHours(),
+    layers: layerKeys,
+    geometry: spatialFilterGeometry.value || null
+  })
+  if (!force && requestKey === lastMapLayerRequestKey) {
+    return
+  }
+  lastMapLayerRequestKey = requestKey
 
   const requestId = ++lastLayerRequestId
   if (mapLayerAbortController) {
@@ -1383,15 +1384,11 @@ async function fetchMapLayersByViewport() {
     const response = await dashboardApi.getMapLayers(params, {
       signal: mapLayerAbortController.signal
     })
-    console.log('[DEBUG] API response:', response)
-    console.log('[DEBUG] response.data:', response?.data)
-    console.log('[DEBUG] response.data.layers:', response?.data?.layers)
     if (requestId !== lastLayerRequestId) return
     mapLayerCollections.value = response?.data?.layers || {}
-    console.log('[DEBUG] mapLayerCollections:', mapLayerCollections.value)
     renderMapLayers(false)
   } catch (error) {
-    if (error?.code === 'ERR_CANCELED' || error?.name === 'CanceledError') return
+    if (error?.code === 'ERR_CANCELED' || error?.message === 'canceled') return
     console.error('fetch map layers failed:', error)
     ElMessage.error('加载地图图层失败')
   } finally {
@@ -1431,7 +1428,7 @@ async function manualRefresh() {
   try {
     await Promise.all([
       loadOverview(),
-      fetchMapLayersByViewport(),
+      fetchMapLayersByViewport(true),
       loadRiskRegions()
     ])
     if (spatialFilterGeometry.value) {
@@ -1439,23 +1436,6 @@ async function manualRefresh() {
     }
   } finally {
     refreshing.value = false
-  }
-}
-
-async function openPointDetail(layerKey, featureId) {
-  if (!['elderly', 'facility', 'community', 'hospital', 'alarms'].includes(layerKey)) return
-  if (featureId == null) return
-  try {
-    const response = await dashboardApi.getPointDetail({
-      layer: layerKey,
-      id: featureId,
-      windowHours: timeWindowToHours()
-    })
-    pointDetailData.value = response?.data || null
-    pointDetailVisible.value = true
-  } catch (error) {
-    console.error('open point detail failed:', error)
-    ElMessage.error('加载点位详情失败')
   }
 }
 
@@ -1475,17 +1455,43 @@ function bindMapEvents(map) {
   mapHoverHandler = event => {
     if (event.dragging) return
 
-    let hasFeature = false
-    map.forEachFeatureAtPixel(event.pixel, (_feature, layer) => {
+    let targetFeature = null
+    let targetLayer = null
+    map.forEachFeatureAtPixel(event.pixel, (feature, layer) => {
       if (!layer || layer.get('module') !== 'dashboard') return false
       const key = layer.get('layerKey')
       if (key === 'highlight' || key === 'draw') return false
-      hasFeature = true
+      targetFeature = feature
+      targetLayer = layer
       return true
     })
 
     if (viewport) {
-      viewport.style.cursor = hasFeature ? 'pointer' : ''
+      viewport.style.cursor = targetFeature ? 'pointer' : ''
+    }
+
+    if (!targetFeature || !targetLayer) {
+      if (!isCardPinned.value) {
+        hoverInfoCard.value = null
+        currentHoverDetailKey = ''
+      }
+      return
+    }
+
+    const layerKey = targetLayer.get('layerKey')
+    const id = targetFeature.get('id')
+
+    if (['elderly', 'facility', 'community', 'hospital', 'alarms'].includes(layerKey) && id != null) {
+      setHoverCardPosition(event.pixel)
+      if (!isCardPinned.value) {
+        showDashboardHoverPointDetail(layerKey, id, targetFeature)
+      }
+      return
+    }
+
+    if (!isCardPinned.value) {
+      setHoverCardPosition(event.pixel)
+      hoverInfoCard.value = buildDashboardFeatureHoverInfo(layerKey, targetFeature)
     }
   }
 
@@ -1503,6 +1509,7 @@ function bindMapEvents(map) {
 
     if (!targetFeature || !targetLayer) {
       mapBaseLayerRef.value?.clearHighlight?.()
+      isCardPinned.value = false
       hoverInfoCard.value = null
       return
     }
@@ -1537,15 +1544,15 @@ function bindMapEvents(map) {
       fillColor: highlightFillColor
     })
 
+    isCardPinned.value = true
+
     const id = targetFeature.get('id')
     if (['elderly', 'facility', 'community', 'hospital', 'alarms'].includes(layerKey) && id != null) {
-      clearHoverCard()
-      openPointDetail(layerKey, id)
+      setHoverCardPosition(event.pixel)
+      showDashboardHoverPointDetail(layerKey, id, targetFeature)
       return
     }
 
-    pointDetailVisible.value = false
-    pointDetailData.value = null
     currentHoverDetailKey = ''
     setHoverCardPosition(event.pixel)
     hoverInfoCard.value = buildDashboardFeatureHoverInfo(layerKey, targetFeature)
@@ -1694,57 +1701,7 @@ function onLayerVisibilityChanged() {
   debouncedFetchLayers()
 }
 
-function stopPlayback() {
-  playbackRunning.value = false
-  playbackIndex.value = 0
-  playbackScrubber.value = 0
-  if (playbackTimer.value) {
-    clearInterval(playbackTimer.value)
-    playbackTimer.value = null
-  }
-}
-
-function togglePlayback() {
-  if (playbackRunning.value) {
-    stopPlayback()
-    return
-  }
-  if (!playbackRows.value.length) {
-    ElMessage.warning('当前时间窗口没有可回放告警')
-    return
-  }
-  playbackRunning.value = true
-  playbackIndex.value = 0
-  playbackScrubber.value = 0
-  clearHighlight()
-  playbackTimer.value = setInterval(() => {
-    const row = playbackRows.value[playbackIndex.value]
-    if (!row) {
-      stopPlayback()
-      return
-    }
-    handleAlarmRowClick(row)
-    playbackScrubber.value = playbackIndex.value
-    playbackIndex.value += 1
-    if (playbackIndex.value >= playbackRows.value.length) {
-      stopPlayback()
-    }
-  }, 700)
-}
-
-function handlePlaybackScrub(value) {
-  if (playbackRunning.value) return
-  const normalizedIndex = Math.max(0, Math.min(playbackMax.value, Number(value) || 0))
-  playbackScrubber.value = normalizedIndex
-  playbackIndex.value = normalizedIndex
-  const row = playbackRows.value[normalizedIndex]
-  if (row) {
-    handleAlarmRowClick(row)
-  }
-}
-
 const syncByTimeWindow = debounce(async () => {
-  stopPlayback()
   await Promise.all([
     fetchMapLayersByViewport(),
     loadRiskRegions()
@@ -1767,21 +1724,8 @@ watch(() => layerConfigs.value.map(item => `${item.key}:${item.opacity}:${item.v
   applyLayerStyles()
 })
 
-watch(playbackRows, (rows) => {
-  if (!rows.length) {
-    playbackScrubber.value = 0
-    playbackIndex.value = 0
-    return
-  }
-  const clampIndex = Math.max(0, Math.min(playbackMax.value, playbackScrubber.value))
-  playbackScrubber.value = clampIndex
-  playbackIndex.value = clampIndex
-})
-
 onMounted(async () => {
   syncTimeWindowStepByValue()
-  updateClock()
-  clockTimer = setInterval(updateClock, 1000)
   await Promise.all([
     loadOverview(),
     fetchMapLayersByViewport(),
@@ -1790,12 +1734,10 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
-  stopPlayback()
   if (mapLayerAbortController) {
     mapLayerAbortController.abort()
     mapLayerAbortController = null
   }
-  if (clockTimer) clearInterval(clockTimer)
   clearDrawingInteractions()
   const map = olMapRef.value
   if (map) {
@@ -1821,132 +1763,6 @@ function debounce(fn, wait = 300) {
 </script>
 
 <style scoped>
-.dashboard-page {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  height: 100%;
-  background:
-    radial-gradient(circle at 16% 6%, rgba(230, 199, 156, 0.24), transparent 24%),
-    radial-gradient(circle at 88% 0%, rgba(255, 232, 201, 0.24), transparent 22%),
-    linear-gradient(180deg, #fffdf8 0%, #fbf6ee 54%, #f6efe4 100%);
-  gap: 12px;
-  padding: 12px;
-}
-
-.dashboard-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  min-height: 68px;
-  padding: 10px 18px;
-  border: 1px solid rgba(219, 196, 162, 0.82);
-  border-radius: 18px;
-  background:
-    linear-gradient(180deg, rgba(255, 252, 246, 0.98) 0%, rgba(250, 244, 236, 0.98) 100%);
-  backdrop-filter: blur(8px);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.65),
-    0 14px 30px rgba(120, 95, 62, 0.08);
-}
-
-.header-left {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  min-width: 0;
-}
-
-.header-left h1 {
-  margin: 0;
-  font-size: 30px;
-  color: #684927;
-  letter-spacing: 1px;
-  white-space: nowrap;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.6);
-}
-
-.main-nav {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.nav-item {
-  padding: 10px 18px;
-  border-radius: 12px;
-  color: rgba(111, 81, 47, 0.78);
-  border: 1px solid transparent;
-  text-decoration: none;
-  font-size: 15px;
-  font-weight: 600;
-  transition: all var(--gis-duration-fast) var(--gis-ease-standard);
-  background: linear-gradient(180deg, rgba(255, 249, 239, 0.92), rgba(246, 236, 222, 0.92));
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.nav-item--primary {
-  gap: 10px;
-}
-
-.nav-item__icon {
-  width: 18px;
-  height: 18px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.nav-item__icon svg {
-  width: 100%;
-  height: 100%;
-}
-
-.nav-item:hover {
-  color: #6f4f2c;
-  border-color: rgba(194, 158, 108, 0.5);
-  background: linear-gradient(180deg, rgba(255, 245, 229, 0.98), rgba(244, 229, 208, 0.96));
-}
-
-.nav-item.router-link-active {
-  color: #fffdf8;
-  border-color: rgba(188, 135, 73, 0.5);
-  background: linear-gradient(180deg, rgba(215, 177, 125, 0.98), rgba(183, 129, 64, 0.96));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 244, 221, 0.32),
-    0 0 18px rgba(185, 134, 75, 0.18);
-}
-
-.header-right {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.clock {
-  font-family: var(--font-number);
-  font-size: 13px;
-  color: rgba(122, 94, 60, 0.82);
-}
-
-.user-chip {
-  padding: 8px 14px;
-  border-radius: 999px;
-  background: rgba(255, 248, 239, 0.96);
-  color: #6c4d2b;
-  cursor: pointer;
-  border: 1px solid rgba(215, 194, 164, 0.7);
-}
-
-.dashboard-main {
-  flex: 1;
-  min-height: 0;
-}
-
 .map-wrap {
   position: relative;
   width: 100%;
@@ -2028,6 +1844,13 @@ function debounce(fn, wait = 300) {
   height: 10px;
   border-radius: 50%;
   box-shadow: 0 0 8px currentColor;
+}
+
+.map-chip__icon {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  vertical-align: middle;
 }
 
 .map-badge {
@@ -2419,6 +2242,13 @@ function debounce(fn, wait = 300) {
   border: 1px solid rgba(190, 230, 255, 0.36);
 }
 
+.legend-icon {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  vertical-align: middle;
+}
+
 .layer-name {
   font-weight: 600;
   color: #ffffff;
@@ -2470,24 +2300,6 @@ function debounce(fn, wait = 300) {
 }
 
 @media (max-width: 900px) {
-  .dashboard-page {
-    padding: 8px;
-  }
-
-  .dashboard-header {
-    flex-wrap: wrap;
-    padding: 12px;
-  }
-
-  .header-left {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .header-left h1 {
-    font-size: 24px;
-  }
-
   .timeline-row {
     grid-template-columns: 1fr;
     gap: 6px;
@@ -2514,14 +2326,6 @@ function debounce(fn, wait = 300) {
 }
 
 /* Light Blue Visual Refresh */
-.dashboard-page {
-  background:
-    radial-gradient(circle at 16% 6%, rgba(145, 205, 255, 0.16), transparent 24%),
-    radial-gradient(circle at 88% 3%, rgba(220, 240, 255, 0.48), transparent 22%),
-    linear-gradient(180deg, #f8fbff 0%, #f2f8ff 52%, #edf4ff 100%);
-}
-
-.dashboard-header,
 .map-wrap,
 .section-card,
 .overview-card,
@@ -2536,7 +2340,6 @@ function debounce(fn, wait = 300) {
   box-shadow: 0 14px 28px rgba(101, 154, 223, 0.08);
 }
 
-.dashboard-header,
 .map-wrap,
 .section-card,
 .footer-stat,
@@ -2545,14 +2348,11 @@ function debounce(fn, wait = 300) {
 .activity-row,
 .service-breakdown__row,
 .layer-row,
-.clock,
-.user-chip,
 .map-badge,
 .timeline-strip {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(243, 248, 255, 0.94));
 }
 
-.header-left h1,
 .section-title,
 .map-title-group strong,
 .footer-stat__value,
@@ -2565,7 +2365,6 @@ function debounce(fn, wait = 300) {
   color: var(--gis-text-primary);
 }
 
-.nav-item,
 .map-chip {
   color: var(--gis-text-secondary);
   border-color: rgba(188, 210, 242, 0.74);
@@ -2575,14 +2374,12 @@ function debounce(fn, wait = 300) {
   gap: 8px;
 }
 
-.nav-item:hover,
 .map-chip:hover {
   color: var(--gis-accent-strong);
   border-color: rgba(124, 172, 237, 0.86);
   background: rgba(244, 249, 255, 0.98);
 }
 
-.nav-item.router-link-active,
 .map-chip--active {
   color: #fff;
   border-color: rgba(92, 161, 246, 0.6);
@@ -2602,8 +2399,6 @@ function debounce(fn, wait = 300) {
 .activity-row__time,
 .activity-row__content,
 .layer-legend,
-.clock,
-.user-chip,
 .map-badge,
 .timeline-label,
 .timeline-indicator {

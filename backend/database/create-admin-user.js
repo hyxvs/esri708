@@ -24,14 +24,14 @@ async function createAdminUser() {
     try {
         const query = `
             INSERT INTO staff (
-                name, username, password_hash, role, status
+                id, name, username, password_hash, role, status
             ) VALUES (
-                $1, $2, $3, 'admin', '在职'
+                1, $1, $2, $3, 'admin', '在岗'
             )
             ON CONFLICT (username) DO UPDATE SET
                 password_hash = $3,
                 role = 'admin',
-                status = '在职'
+                status = '在岗'
         `;
         
         await pool.query(query, [name, username, passwordHash]);

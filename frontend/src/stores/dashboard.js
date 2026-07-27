@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { dashboardApi } from '@/api/dashboard'
+import { dashboardApi } from '@/api'
 
 export const useDashboardStore = defineStore('dashboard', () => {
   const overview = ref(null)

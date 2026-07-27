@@ -1,25 +1,34 @@
-﻿<template>
+<template>
   <div class="admin-management">
     <el-container class="admin-layout">
       <el-aside width="252px" class="admin-sidebar">
         <div class="admin-logo">
           <span class="admin-logo__badge">管理台</span>
           <strong>后台数据管理</strong>
-          <p>统一增删改查与结构化维护</p>
         </div>
 
-        <el-menu :default-active="activeTable" class="admin-menu" @select="handleTableSelect">
-          <el-menu-item v-for="item in tableOptions" :key="item.key" :index="item.key">
-            <span>{{ item.label }}</span>
-          </el-menu-item>
+        <el-menu :default-active="activeTable" class="admin-menu" @select="handleTableSelect" :collapse="false">
+          <el-sub-menu v-for="category in tableCategories" :key="category.key" :index="category.key">
+            <template #title>
+              <span>{{ category.label }}</span>
+            </template>
+            <el-menu-item v-for="item in category.children" :key="item.key" :index="item.key">
+              <span>{{ item.label }}</span>
+            </el-menu-item>
+          </el-sub-menu>
         </el-menu>
       </el-aside>
 
       <el-container>
         <el-header class="admin-header">
           <div class="header-left">
+            <el-button type="text" class="back-button" @click="handleBack">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18">
+                <path d="M15 18l-6-6 6-6"/>
+              </svg>
+              返回
+            </el-button>
             <h1>{{ currentTableLabel }}</h1>
-            <span class="table-subtitle">统一增删改查管理</span>
           </div>
           <div class="header-right">
             <el-input
@@ -35,57 +44,57 @@
         </el-header>
 
         <el-main class="admin-main">
-          <section class="admin-summary">
-            <article class="admin-summary-card">
-              <span>当前表</span>
-              <strong>{{ currentTableLabel }}</strong>
-            </article>
-            <article class="admin-summary-card">
-              <span>总记录数</span>
-              <strong>{{ total }}</strong>
-            </article>
-            <article class="admin-summary-card">
-              <span>当前页</span>
-              <strong>{{ currentPage }}</strong>
-            </article>
-          </section>
+            <section class="admin-summary">
+              <article class="admin-summary-card">
+                <span>当前表</span>
+                <strong>{{ currentTableLabel }}</strong>
+              </article>
+              <article class="admin-summary-card">
+                <span>总记录数</span>
+                <strong>{{ total }}</strong>
+              </article>
+              <article class="admin-summary-card">
+                <span>当前页</span>
+                <strong>{{ currentPage }}</strong>
+              </article>
+            </section>
 
-          <el-card class="data-card">
-            <el-table v-loading="tableLoading" :data="tableData" border style="width: 100%">
-              <el-table-column prop="id" label="ID" width="90" fixed="left" />
-              <el-table-column
-                v-for="column in displayColumns"
-                :key="column.name"
-                :prop="column.name"
-                :label="formatFieldName(column.name)"
-                min-width="140"
-                show-overflow-tooltip
-              >
-                <template #default="{ row }">
-                  {{ formatCellValue(row[column.name]) }}
-                </template>
-              </el-table-column>
+            <el-card class="data-card">
+              <el-table v-loading="tableLoading" :data="tableData" border style="width: 100%">
+                <el-table-column prop="id" label="ID" width="90" fixed="left" />
+                <el-table-column
+                  v-for="column in displayColumns"
+                  :key="column.name"
+                  :prop="column.name"
+                  :label="formatFieldName(column.name)"
+                  min-width="140"
+                  show-overflow-tooltip
+                >
+                  <template #default="{ row }">
+                    {{ formatCellValue(row[column.name]) }}
+                  </template>
+                </el-table-column>
 
-              <el-table-column label="操作" width="180" fixed="right">
-                <template #default="{ row }">
-                  <el-button type="primary" link @click="handleEdit(row)">编辑</el-button>
-                  <el-button type="danger" link @click="handleDelete(row.id)">删除</el-button>
-                </template>
-              </el-table-column>
-            </el-table>
+                <el-table-column label="操作" width="180" fixed="right">
+                  <template #default="{ row }">
+                    <el-button type="primary" link @click="handleEdit(row)">编辑</el-button>
+                    <el-button type="danger" link @click="handleDelete(row.id)">删除</el-button>
+                  </template>
+                </el-table-column>
+              </el-table>
 
-            <div class="pagination">
-              <el-pagination
-                :current-page="currentPage"
-                :page-size="pageSize"
-                :page-sizes="[10, 20, 50, 100]"
-                layout="total, sizes, prev, pager, next, jumper"
-                :total="total"
-                @size-change="handleSizeChange"
-                @current-change="handleCurrentChange"
-              />
-            </div>
-          </el-card>
+              <div class="pagination">
+                <el-pagination
+                  :current-page="currentPage"
+                  :page-size="pageSize"
+                  :page-sizes="[10, 20, 50, 100]"
+                  layout="total, sizes, prev, pager, next, jumper"
+                  :total="total"
+                  @size-change="handleSizeChange"
+                  @current-change="handleCurrentChange"
+                />
+              </div>
+            </el-card>
         </el-main>
       </el-container>
     </el-container>
@@ -149,28 +158,52 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
-import { adminApi } from '@/api/admin'
+import { adminApi } from '@/api'
+
 
 const router = useRouter()
 const authStore = useAuthStore()
 
-const tableOptions = [
-  { key: 'boundaries', label: '行政边界' },
-  { key: 'communities', label: '社区' },
-  { key: 'roads', label: '道路' },
-  { key: 'hospitals', label: '医院' },
-  { key: 'parks', label: '公园' },
-  { key: 'homes', label: '居住点' },
-  { key: 'elderly', label: '老人' },
-  { key: 'staff', label: '工作人员' },
-  { key: 'family_members', label: '家属' },
-  { key: 'alarm_records', label: '告警记录' },
-  { key: 'emergencies', label: '紧急事件' },
-  { key: 'facilities', label: '设施点' },
-  { key: 'dispatch_records', label: '派单记录' },
-  { key: 'fences', label: '电子围栏' },
-  { key: 'routes', label: '路线轨迹' },
-  { key: 'knowledge_base', label: '知识库' }
+const tableCategories = [
+  {
+    key: 'geography',
+    label: '地理空间',
+    children: [
+      { key: 'boundaries', label: '行政边界' },
+      { key: 'communities', label: '社区' },
+      { key: 'roads', label: '道路' },
+      { key: 'hospitals', label: '医院' },
+      { key: 'parks', label: '公园' },
+      { key: 'homes', label: '居住点' }
+    ]
+  },
+  {
+    key: 'people',
+    label: '人员管理',
+    children: [
+      { key: 'elderly', label: '老人' },
+      { key: 'staff', label: '工作人员' },
+      { key: 'family_members', label: '家属' }
+    ]
+  },
+  {
+    key: 'business',
+    label: '业务数据',
+    children: [
+      { key: 'facilities', label: '设施点' },
+      { key: 'alarm_records', label: '告警记录' },
+      { key: 'emergencies', label: '紧急事件' },
+      { key: 'dispatch_records', label: '派单记录' }
+    ]
+  },
+  {
+        key: 'system',
+        label: '系统管理',
+        children: [
+          { key: 'fences', label: '电子围栏' },
+          { key: 'routes', label: '路线轨迹' }
+        ]
+      }
 ]
 
 const hiddenListColumns = new Set(['geom', 'vector_embedding', 'password_hash'])
@@ -196,8 +229,11 @@ const formData = ref({})
 let searchTimer = null
 
 const currentTableLabel = computed(() => {
-  const found = tableOptions.find((item) => item.key === activeTable.value)
-  return found ? found.label : '后台管理'
+  for (const category of tableCategories) {
+    const found = category.children.find((item) => item.key === activeTable.value)
+    if (found) return found.label
+  }
+  return '后台管理'
 })
 
 const displayColumns = computed(() => {
@@ -421,6 +457,10 @@ const handleCurrentChange = async (page) => {
   await loadTableData()
 }
 
+const handleBack = () => {
+  router.back()
+}
+
 const onSearchInput = () => {
   if (searchTimer) {
     clearTimeout(searchTimer)
@@ -533,6 +573,18 @@ onMounted(async () => {
   display: flex;
   align-items: baseline;
   gap: 12px;
+}
+
+.back-button {
+  color: var(--gis-text-secondary);
+  padding: 6px 12px;
+  border-radius: 10px;
+  transition: all 0.2s ease;
+}
+
+.back-button:hover {
+  color: var(--gis-accent-strong);
+  background: rgba(90, 168, 255, 0.1);
 }
 
 .header-left h1 {
