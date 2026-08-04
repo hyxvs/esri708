@@ -98,6 +98,12 @@
           运行分析
         </ToolbarActionButton>
         <ToolbarActionButton size="small" icon="data" :loading="loading" @click="loadAllData">加载所有数据</ToolbarActionButton>
+        <ToolbarActionButton size="small" icon="hospital" :loading="hospitalCoverageLoading" @click="analyzeCoverage('hospital')">
+          医院15分钟覆盖
+        </ToolbarActionButton>
+        <ToolbarActionButton size="small" icon="park" :loading="parkCoverageLoading" @click="analyzeCoverage('park')">
+          公园15分钟覆盖
+        </ToolbarActionButton>
         <div class="map-chip-row">
           <button
             type="button"
@@ -149,6 +155,13 @@
 
       <template #side>
         <div class="side-wrap">
+          <div class="section-card" style="margin-bottom: 12px;">
+            <div class="section-title">15分钟覆盖分析</div>
+            <el-descriptions :column="2" size="small" border>
+              <el-descriptions-item label="医院覆盖">{{ hospitalCoverageFeature ? '已生成' : '未生成' }}</el-descriptions-item>
+              <el-descriptions-item label="公园覆盖">{{ parkCoverageFeature ? '已生成' : '未生成' }}</el-descriptions-item>
+            </el-descriptions>
+          </div>
           <div v-if="hasAnalysisResult">
             <el-tabs v-model="activeTab"> 
               <el-tab-pane label="盲区分析" name="blind">
@@ -243,7 +256,7 @@ import MapBaseLayer from '@/components/map/MapBaseLayer.vue'
 import MapHoverInfoCard from '@/components/map/MapHoverInfoCard.vue'
 import StatsChartPanel from '@/components/ui/StatsChartPanel.vue'
 import ToolbarActionButton from '@/components/ui/ToolbarActionButton.vue'
-import { coverageApi, supermapApi, convertSuperMapToGeoJSON } from '@/api'
+import { coverageApi, mapApi, convertSuperMapToGeoJSON } from '@/api'
 
 const geojsonFormat = new GeoJSON()
 
@@ -257,6 +270,10 @@ const hasAnalysisResult = ref(false)
 const showServiceAreas = ref(true)
 const showBlindAreas = ref(true)
 const showHospitals = ref(true)
+const hospitalCoverageFeature = ref(null)
+const parkCoverageFeature = ref(null)
+const hospitalCoverageLoading = ref(false)
+const parkCoverageLoading = ref(false)
 
 function buildLegendIcon(color, iconPath) {
   const filledPath = iconPath.replace(/<path/g, `<path fill="${color}" stroke="${color}"`).replace(/<circle/g, `<circle fill="${color}"`).replace(/<polyline/g, `<polyline stroke="${color}"`).replace(/<line/g, `<line stroke="${color}"`)
@@ -370,7 +387,8 @@ const leftChartItems = computed(() => ([
   { label: '盲区数量', value: statistics.value?.blindAreasStatistics?.totalBlindAreas || 0 },
   { label: '盲区老人', value: statistics.value?.blindAreasStatistics?.totalBlindElderly || 0 },
   { label: '均等化指数', value: Number(statistics.value?.equalityStatistics?.avg_equality_index || 0) },
-  { label: '覆盖类型数', value: coverageSummaryData.value.length }
+  { label: '医院15分覆盖', value: hospitalCoverageFeature ? 1 : 0, display: hospitalCoverageFeature ? '已生成' : '未生成' },
+  { label: '公园15分覆盖', value: parkCoverageFeature ? 1 : 0, display: parkCoverageFeature ? '已生成' : '未生成' }
 ]))
 
 function setHoverCardPosition(pixel) {
@@ -459,6 +477,30 @@ function buildCoverageHoverInfo(feature, layer) {
     )
   }
 
+  if (layerName === 'hospital-coverage') {
+    return createHoverInfo(
+      props.name || '医院15分钟覆盖',
+      '医院覆盖',
+      [
+        { label: '覆盖老人数', value: props.elderly_count != null ? props.elderly_count + ' 人' : null },
+        { label: '覆盖面积', value: props.coverage_area != null ? Number(props.coverage_area).toFixed(2) + ' m²' : null }
+      ],
+      []
+    )
+  }
+
+  if (layerName === 'park-coverage') {
+    return createHoverInfo(
+      props.name || '公园15分钟覆盖',
+      '公园覆盖',
+      [
+        { label: '覆盖老人数', value: props.elderly_count != null ? props.elderly_count + ' 人' : null },
+        { label: '覆盖面积', value: props.coverage_area != null ? Number(props.coverage_area).toFixed(2) + ' m²' : null }
+      ],
+      []
+    )
+  }
+
   return null
 }
 
@@ -466,6 +508,8 @@ let serviceAreaLayer = null
 let blindAreaLayer = null
 let equalityLayer = null
 let hospitalLayer = null
+let hospitalCoverageLayer = null
+let parkCoverageLayer = null
 let highlightLayer = null
 let mapClickHandler = null
 let mapHoverHandler = null
@@ -642,6 +686,20 @@ function ensureLayers() {
     map.addLayer(hospitalLayer)
   }
 
+  if (!hospitalCoverageLayer) {
+    hospitalCoverageLayer = new VectorLayer({ source: new VectorSource(), zIndex: 35 })
+    hospitalCoverageLayer.set('module', 'service-coverage')
+    hospitalCoverageLayer.set('name', 'hospital-coverage')
+    map.addLayer(hospitalCoverageLayer)
+  }
+
+  if (!parkCoverageLayer) {
+    parkCoverageLayer = new VectorLayer({ source: new VectorSource(), zIndex: 34 })
+    parkCoverageLayer.set('module', 'service-coverage')
+    parkCoverageLayer.set('name', 'park-coverage')
+    map.addLayer(parkCoverageLayer)
+  }
+
   if (!highlightLayer) {
     highlightLayer = new VectorLayer({ source: new VectorSource(), zIndex: 60 })
     highlightLayer.set('module', 'service-coverage')
@@ -678,7 +736,7 @@ function readFeaturesFromCollection(featureCollection) {
 
 function renderMapLayers() {
   ensureLayers()
-  if (!serviceAreaLayer || !blindAreaLayer || !equalityLayer || !hospitalLayer) return
+  if (!serviceAreaLayer || !blindAreaLayer || !equalityLayer || !hospitalLayer || !hospitalCoverageLayer || !parkCoverageLayer) return
 
   const fitPool = []
 
@@ -758,6 +816,42 @@ function renderMapLayers() {
       hospitalSource.addFeatures(markerFeatures)
       fitPool.push(...markerFeatures)
     }
+
+  const hospitalCovSource = hospitalCoverageLayer.getSource()
+  hospitalCovSource.clear()
+  if (hospitalCoverageFeature.value) {
+    const coverageFeature = {
+      type: 'FeatureCollection',
+      features: [hospitalCoverageFeature.value]
+    }
+    const features = readFeaturesFromCollection(coverageFeature)
+    features.forEach(feature => {
+      feature.setStyle(new Style({
+        fill: new Fill({ color: 'rgba(239, 68, 68, 0.25)' }),
+        stroke: new Stroke({ color: '#ef4444', width: 2 })
+      }))
+    })
+    hospitalCovSource.addFeatures(features)
+    fitPool.push(...features)
+  }
+
+  const parkCovSource = parkCoverageLayer.getSource()
+  parkCovSource.clear()
+  if (parkCoverageFeature.value) {
+    const coverageFeature = {
+      type: 'FeatureCollection',
+      features: [parkCoverageFeature.value]
+    }
+    const features = readFeaturesFromCollection(coverageFeature)
+    features.forEach(feature => {
+      feature.setStyle(new Style({
+        fill: new Fill({ color: 'rgba(34, 197, 94, 0.25)' }),
+        stroke: new Stroke({ color: '#22c55e', width: 2 })
+      }))
+    })
+    parkCovSource.addFeatures(features)
+    fitPool.push(...features)
+  }
 
   if (fitPool.length) fitFeatures(fitPool)
 }
@@ -928,14 +1022,14 @@ async function loadFacilityPoints() {
 async function runAnalysis() {
   analyzing.value = true
   try {
+    ElMessage.info('正在执行空间分析...')
+
     if (selectedAnalysisType.value === 'coverage') {
       await coverageApi.analyzeCoverage({
         serviceRadius: 3000,
         method: coverageMode.value,
         networkMinutes: networkParams.value.minutes
       })
-      ElMessage.success('服务覆盖分析完成')
-      activeTab.value = 'coverage'
     } else if (selectedAnalysisType.value === 'blind') {
       await coverageApi.analyzeBlindAreas({
         serviceRadius: 3000,
@@ -943,15 +1037,20 @@ async function runAnalysis() {
         method: coverageMode.value,
         networkMinutes: networkParams.value.minutes
       })
-      ElMessage.success('盲区识别分析完成')
-      activeTab.value = 'blind'
     } else {
       await coverageApi.analyzeEquality({
         serviceRadius: equalityParams.value.serviceRadius,
         facilityPer1000Target: equalityParams.value.facilityPer1000Target,
         staffPer1000Target: equalityParams.value.staffPer1000Target
       })
-      ElMessage.success('均等化分析完成')
+    }
+    ElMessage.success('空间分析完成')
+
+    if (selectedAnalysisType.value === 'coverage') {
+      activeTab.value = 'coverage'
+    } else if (selectedAnalysisType.value === 'blind') {
+      activeTab.value = 'blind'
+    } else {
       activeTab.value = 'equality'
     }
     hasAnalysisResult.value = true
@@ -1017,7 +1116,40 @@ function handleEqualityRowClick(row) {
   if (row.geometry) setHighlightFromGeometry(row.geometry)
 }
 
-watch([showServiceAreas, showBlindAreas, showHospitals], () => {
+function pickCoverageFeature(response, analysisType) {
+  const features = Array.isArray(response?.features) ? response.features : []
+  return features.find(item => item?.properties?.analysisType === analysisType) || null
+}
+
+async function analyzeCoverage(target) {
+  if (target === 'hospital') {
+    hospitalCoverageLoading.value = true
+  } else {
+    parkCoverageLoading.value = true
+  }
+  try {
+    const response = await mapApi.getIsochroneCoverage({
+      target,
+      hospitalMinutes: 15,
+      parkMinutes: 15
+    })
+    if (target === 'hospital') {
+      hospitalCoverageFeature.value = pickCoverageFeature(response, 'hospital_coverage')
+      ElMessage.success(hospitalCoverageFeature.value ? '医院15分钟覆盖分析完成' : '未生成医院覆盖面')
+    } else {
+      parkCoverageFeature.value = pickCoverageFeature(response, 'park_coverage')
+      ElMessage.success(parkCoverageFeature.value ? '公园15分钟覆盖分析完成' : '未生成公园覆盖面')
+    }
+  } catch (error) {
+    console.error('analyze coverage failed:', error)
+    ElMessage.error('覆盖分析失败')
+  } finally {
+    hospitalCoverageLoading.value = false
+    parkCoverageLoading.value = false
+  }
+}
+
+watch([showServiceAreas, showBlindAreas, showHospitals, hospitalCoverageFeature, parkCoverageFeature], () => {
   renderMapLayers()
 }, { deep: true })
 
@@ -1052,6 +1184,20 @@ onBeforeUnmount(() => {
 
 .side-wrap {
   padding: 12px;
+}
+
+.section-card {
+  background: #fff;
+  border-radius: 8px;
+  padding: 12px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.section-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #374151;
+  margin-bottom: 8px;
 }
 
 .method-param-group {

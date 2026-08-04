@@ -16,7 +16,12 @@ smApi.interceptors.response.use(
     if (axios.isCancel(error)) {
       return Promise.reject(error)
     }
-    console.error('SuperMap API error:', error)
+    const serverError = error.response?.data
+    if (serverError) {
+      console.error('SuperMap iServer error:', serverError)
+    } else {
+      console.error('SuperMap API error:', error.message)
+    }
     return Promise.reject(error)
   }
 )
@@ -68,7 +73,24 @@ export const supermapApi = {
     
     if (response.childUriList && response.childUriList.length > 0) {
       const features = await Promise.all(
-        response.childUriList.map(uri => smSilentApi.get(uri.replace(`${ISERVER_HOST}/iserver/services`, '') + '.json'))
+        response.childUriList.map(async uri => {
+          try {
+            let featurePath = uri
+            if (uri.startsWith(ISERVER_HOST)) {
+              featurePath = uri.slice(ISERVER_HOST.length)
+            }
+            if (featurePath.startsWith('/iserver/services/')) {
+              featurePath = featurePath.slice('/iserver/services/'.length)
+            } else if (featurePath.startsWith('/')) {
+              featurePath = featurePath.slice(1)
+            }
+            const fullUrl = featurePath.endsWith('.json') ? featurePath : `${featurePath}.json`
+            const featureData = await smSilentApi.get(fullUrl)
+            return featureData
+          } catch {
+            return null
+          }
+        })
       )
       return { ...response, features: features.filter(f => f !== null) }
     }
@@ -76,35 +98,13 @@ export const supermapApi = {
     return response
   },
 
-  sqlQuery(serviceName, datasetName, sqlFilter, datasourceName = DEFAULT_DATASOURCE_NAME) {
-    return smApi.post(
-      `/${serviceName}/rest/data/datasources/name/${datasourceName}/datasets/name/${datasetName}/query`,
-      {
-        queryParameter: {
-          attributeFilter: sqlFilter,
-          returnContent: true,
-          maxFeatures: 1000
-        }
-      }
-    )
-  },
-
-  spatialQuery(serviceName, datasetName, geometry, spatialRelation = 'CONTAIN', datasourceName = DEFAULT_DATASOURCE_NAME) {
-    return smApi.post(
-      `/${serviceName}/rest/data/datasources/name/${datasourceName}/datasets/name/${datasetName}/query`,
-      {
-        queryParameter: {
-          spatialQueryMode: spatialRelation,
-          geometry: geometry,
-          returnContent: true,
-          maxFeatures: 1000
-        }
-      }
-    )
-  },
-
-  getMapTileUrl(serviceName, mapName) {
-    return `${ISERVER_HOST}/iserver/services/${serviceName}/rest/maps/${mapName}/tiles/{z}/{x}/{y}`
+  async listAvailableServices() {
+    try {
+      const response = await axios.get(`${ISERVER_HOST}/iserver/manager/services/names.json`)
+      return response.data
+    } catch {
+      return null
+    }
   }
 }
 

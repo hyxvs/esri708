@@ -44,37 +44,26 @@ async function importGeoJSON(filePath, tableName, geometryType = 'Point') {
         }
         
         const columns = Object.keys(props).filter(k => {
-            // Filter out vector_embedding for knowledge_base table
             if (tableName === 'knowledge_base' && k === 'vector_embedding') {
                 return false;
             }
-            // Skip fields that might not exist in the table
-            const skipFields = {
-                roads: ['speed_limit', 'road_type', 'road_grade', 'elderly_walking_speed'],
-                boundaries: ['type', 'address', 'phone'],
-                communities: ['address', 'phone'],
-                hospitals: ['address', 'phone'],
-                parks: ['address', 'phone'],
-                homes: ['address', 'phone'],
-                elderly: ['elderly_id', 'alarm_level', 'status', 'device_id', 'media_evidence', 'assign_to', 'estimated_arrival_time', 'dispatch_route', 'description'],
-                staff: ['username', 'password_hash', 'role', 'department'],
-                family_members: ['elderly_id', 'relationship'],
-                alarm_records: ['elderly_id', 'emergency_id', 'level', 'trigger_time', 'status'],
-                emergencies: ['elderly_id', 'alarm_level', 'status', 'device_id', 'media_evidence', 'assign_to', 'estimated_arrival_time', 'dispatch_route', 'description'],
-                facilities: ['elderly_id', 'relationship'],
-                dispatch_records: ['emergency_id', 'staff_id', 'dispatch_time', 'estimated_arrival_time', 'actual_arrival_time', 'status', 'success_rate'],
-                fences: ['elderly_id', 'radius', 'status'],
-                routes: ['elderly_id', 'start_time', 'end_time', 'distance', 'duration', 'road_name'],
-                knowledge_base: ['title', 'content', 'vector_embedding']
-            };
-            
-            if (skipFields[tableName] && skipFields[tableName].includes(k)) {
+            if (tableName === 'boundaries' && k === 'type') {
                 return false;
             }
-            
-            return props[k] !== null && props[k] !== undefined;
+            const v = props[k];
+            if (v === null || v === undefined) return false;
+            if (typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === 0) return false;
+            if (Array.isArray(v) && v.length === 0) return false;
+            return true;
         });
+        
         const values = columns.map(k => props[k]);
+        
+        if (tableName === 'fences' && props.lng != null && props.lat != null) {
+            columns.push('center_lng', 'center_lat');
+            values.push(props.lng, props.lat);
+        }
+        
         const placeholders = columns.map((_, i) => `$${i + 1}`).join(', ');
         const columnNames = columns.join(', ');
         
@@ -88,7 +77,7 @@ async function importGeoJSON(filePath, tableName, geometryType = 'Point') {
             `;
             await pool.query(query, [...values, geomWKT]);
         } catch (err) {
-            console.error(`Error inserting record in ${tableName}:`, err.message);
+            console.error(`Error inserting record in ${tableName} id=${props.id}:`, err.message);
         }
     }
     
@@ -128,6 +117,12 @@ async function importAllData() {
         await importGeoJSON(
             path.join(dataDir, 'true_data/park.geojson'),
             'parks',
+            'Point'
+        );
+        
+        await importGeoJSON(
+            path.join(dataDir, 'true_data/home.geojson'),
+            'homes',
             'Point'
         );
         
@@ -183,12 +178,6 @@ async function importAllData() {
             path.join(dataDir, 'imitate_data/route.geojson'),
             'routes',
             'LineString'
-        );
-        
-        await importGeoJSON(
-            path.join(dataDir, 'imitate_data/visit_record.geojson'),
-            'visit_records',
-            'Point'
         );
         
         await importGeoJSON(

@@ -555,7 +555,7 @@ const createDefaultStyle = (geometryType, layerType) => {
 const loadSuperMapLayer = async (layerConfig) => {
   if (!map) return null
 
-  const { name, datasetName, serviceName = 'data-elderty_care', style, visible = true, zIndex = 10 } = layerConfig
+  const { name, datasetName, serviceName = 'data-elderly_care', style, visible = true, zIndex = 10 } = layerConfig
 
   if (superMapLayers[name]) {
     superMapLayers[name].setVisible(visible)

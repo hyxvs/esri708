@@ -195,25 +195,6 @@
           </div>
         </section>
 
-        <section v-if="analysisType === 'factors'" class="weighted-overlay weighted-overlay--right">
-          <header class="weighted-overlay__header weighted-overlay__header--right">
-            <h3>优选区域</h3>
-            <span>Top {{ weightedTopRows.length }}</span>
-          </header>
-          <ul class="weighted-rank-list">
-            <li
-              v-for="row in weightedTopRows"
-              :key="row.id || row.name"
-              class="weighted-rank-item"
-              @click="handleAnalysisRowClick(row)"
-            >
-              <span class="weighted-rank-item__index">{{ row.rank }}</span>
-              <span class="weighted-rank-item__name">{{ row.name }}</span>
-              <span class="weighted-rank-item__score">{{ row.displayScore }}</span>
-            </li>
-          </ul>
-        </section>
-
         <div v-if="analysisType === 'factors'" class="weighted-legend">
           <div class="weighted-legend__title">分析因子</div>
           <div class="weighted-legend__items">
@@ -425,7 +406,7 @@ import MapBaseLayer from '@/components/map/MapBaseLayer.vue'
 import MapHoverInfoCard from '@/components/map/MapHoverInfoCard.vue'
 import StatsChartPanel from '@/components/ui/StatsChartPanel.vue'
 import ToolbarActionButton from '@/components/ui/ToolbarActionButton.vue'
-import api, { spatialApi, supermapApi, convertSuperMapToGeoJSON } from '@/api'
+import api, { spatialApi } from '@/api'
 
 const geojsonFormat = new GeoJSON()
 
@@ -433,13 +414,14 @@ const baseMap = ref('standard')
 const sideTab = ref('query')
 const drawMode = ref('none')
 const analysisType = ref('risk-assessment')
-const activeMapLayers = ref(['elderly', 'facility', 'community', 'hospital', 'boundary'])
+const activeMapLayers = ref(['elderly', 'facility', 'community', 'hospital', 'alarm', 'boundary'])
 
 const mapLayerChips = computed(() => [
   { key: 'elderly', label: '老年人', color: '#1976d2', iconPath: '<circle cx="12" cy="8" r="5"/><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>' },
   { key: 'facility', label: '设施', color: '#4be0b5', iconPath: '<path d="M3 21V5h2v16H3zm4-16v16h2V5H7zm4-2h2v18h-2V3zm4 2v16h2V5h-2zm4-2h2v18h-2V3z"/>' },
   { key: 'community', label: '社区', color: '#ffb85c', iconPath: '<circle cx="8" cy="8" r="4"/><circle cx="16" cy="8" r="4"/><circle cx="12" cy="16" r="4"/>' },
   { key: 'hospital', label: '医院', color: '#ff7f7f', iconPath: '<path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 14l-5-5 1.41-1.41L12 14.17l6.59-6.59L20 8l-8 8z"/>' },
+  { key: 'alarm', label: '告警', color: '#ef4444', iconPath: '<path d="M12 2C8.13 2 5 5.13 5 9v7l-2 2v1h18v-1l-2-2V9c0-3.87-3.13-7-7-7zm0 19c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2z"/>' },
   { key: 'boundary', label: '行政边界', color: '#8b5cf6', iconPath: '<path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>' }
 ])
 
@@ -548,6 +530,7 @@ const mapData = ref({
   facility: [],
   community: [],
   hospital: [],
+  alarm: [],
   boundaries: []
 })
 const queryResults = ref([])
@@ -586,6 +569,7 @@ function showQueryDetail(item) {
 
 const queryLoading = ref(false)
 const analysisLoading = ref(false)
+const iserverAnalyzing = ref(false)
 
 let pointLayer = null
 let analysisLayer = null
@@ -694,19 +678,6 @@ const weightedScoreThresholds = computed(() => {
   }
 })
 
-const weightedTopRows = computed(() => {
-  if (analysisType.value !== 'factors') return []
-
-  return [...analysisRows.value]
-    .sort((a, b) => Number(b?.weightedScore ?? b?.score ?? 0) - Number(a?.weightedScore ?? a?.score ?? 0))
-    .slice(0, 8)
-    .map((row, index) => ({
-      ...row,
-      rank: index + 1,
-      displayScore: Number(row?.weightedScore ?? row?.score ?? 0).toFixed(3)
-    }))
-})
-
 const weightedAverageScore = computed(() => {
   if (analysisType.value !== 'factors' || !analysisRows.value.length) return '0.000'
   const total = analysisRows.value.reduce((sum, row) => {
@@ -739,6 +710,7 @@ function layerTypeLabel(layerType) {
   if (layerType === 'facility') return '设施'
   if (layerType === 'community') return '社区'
   if (layerType === 'hospital') return '医院'
+  if (layerType === 'alarm') return '告警'
   return layerType || '-'
 }
 
@@ -1085,11 +1057,13 @@ function clearFactorSurface() {
 
 function inferLayerType(data) {
   if (!data || typeof data !== 'object') return data.layerType
-  const hasElderlyFields = data.phone || data.alarm_level || data.alarmLevel || data.elderly_name
+  const hasElderlyFields = data.phone || data.alarm_level || data.elderly_name
   const hasFacilityFields = data.facility_type || data.facility_name || (data.type && data.type !== 'elderly')
   const hasHospitalFields = data.hospital_name || data.beds || data.department
   const hasCommunityFields = data.community_name || data.community_code
+  const hasAlarmFields = data.trigger_time || data.triggerTime || data.alarmLevel || (data.type && data.level && !data.phone)
   
+  if (hasAlarmFields) return 'alarm'
   if (hasElderlyFields) return 'elderly'
   if (hasHospitalFields) return 'hospital'
   if (hasCommunityFields) return 'community'
@@ -1168,6 +1142,22 @@ function buildPointHoverInfo(feature) {
     `${layerTypeLabel(actualLayerType)}点位`
 
   const detailItems = buildPointDetailItems(props)
+
+  if (actualLayerType === 'alarm') {
+    return createHoverInfo({
+      eyebrow: '告警事件',
+      title,
+      badge: props.alarmLevel || props.level || props.type || '告警',
+      metrics: [
+        { label: '告警类型', value: props.type },
+        { label: '告警等级', value: props.alarmLevel || props.level },
+        { label: '触发时间', value: props.triggerTime || props.trigger_time },
+        { label: '状态', value: props.status }
+      ],
+      details: detailItems.slice(2, 8)
+    })
+  }
+
   return createHoverInfo({
     eyebrow: `${layerTypeLabel(actualLayerType)}图层`,
     title,
@@ -1350,6 +1340,15 @@ function buildIconSvg(layerType, feature) {
         clinic: '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15h-2v-6h2v6zm0-8h-2V7h2v2z"/>',
         pharmacy: '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 17h-2v-2h2v2zm2.07-7.75l-.9.92C13.45 12.9 13 13.5 13 15h-2v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26c.37-.36.59-.86.59-1.41 0-1.1-.9-2-2-2s-2 .9-2 2H8c0-2.21 1.79-4 4-4s4 1.79 4 4c0 .88-.36 1.68-.93 2.25z"/>'
       }
+    },
+    alarm: {
+      baseColor: '#ef4444',
+      icons: {
+        default: '<path d="M12 2C8.13 2 5 5.13 5 9v7l-2 2v1h18v-1l-2-2V9c0-3.87-3.13-7-7-7zm0 19c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2z"/>',
+        high: '<path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/>',
+        medium: '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/>',
+        low: '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/>'
+      }
     }
   }
 
@@ -1391,6 +1390,18 @@ function buildIconSvg(layerType, feature) {
       iconType = 'clinic'
     } else if (hospitalType.includes('药房') || hospitalType.includes('pharmacy')) {
       iconType = 'pharmacy'
+    }
+  } else if (layerType === 'alarm') {
+    const alarmLevel = String(props.alarmLevel || props.level || '').toLowerCase()
+    if (alarmLevel.includes('高') || alarmLevel.includes('high') || alarmLevel.includes('critical') || alarmLevel.includes('red')) {
+      iconType = 'high'
+      color = '#b71c1c'
+    } else if (alarmLevel.includes('中') || alarmLevel.includes('medium') || alarmLevel.includes('orange')) {
+      iconType = 'medium'
+      color = '#ef6c00'
+    } else {
+      iconType = 'low'
+      color = '#fbc02d'
     }
   }
 
@@ -1590,12 +1601,38 @@ function ensureLayers() {
 function clearInteractions() {
   const map = olMapRef.value
   if (!map) return
+
+  // 先停用所有交互，防止残留的 pointer 事件继续响应
+  if (drawInteraction) drawInteraction.setActive(false)
+  if (modifyInteraction) modifyInteraction.setActive(false)
+  if (snapInteraction) snapInteraction.setActive(false)
+
+  // 从地图交互集合中移除
   if (drawInteraction) map.removeInteraction(drawInteraction)
   if (modifyInteraction) map.removeInteraction(modifyInteraction)
   if (snapInteraction) map.removeInteraction(snapInteraction)
+
   drawInteraction = null
   modifyInteraction = null
   snapInteraction = null
+
+  // 清除 Snap 交互残留的 overlay（蓝色吸附点残留问题）
+  const overlays = map.getOverlays?.()
+  if (overlays) {
+    const overlaysToRemove = []
+    overlays.forEach(overlay => {
+      // Snap 交互会添加一个 overlay 用于显示吸附提示点
+      const el = overlay.getElement?.()
+      if (el && el.classList && el.classList.contains('ol-snap')) {
+        overlaysToRemove.push(overlay)
+      }
+    })
+    overlaysToRemove.forEach(o => map.removeOverlay(o))
+  }
+
+  // 清除绘制交互残留的鼠标光标样式
+  const viewport = map.getViewport?.()
+  if (viewport) viewport.style.cursor = ''
 }
 
 function startDrawing() {
@@ -1636,7 +1673,11 @@ function clearDrawing() {
     drawSource.clear()
     drawFeatureCountRef.value = 0
   }
-  
+
+  if (queryHighlightLayer) {
+    queryHighlightLayer.getSource().clear()
+  }
+
   if (analysisLayer) {
     analysisLayer.setVisible(true)
   }
@@ -1740,42 +1781,35 @@ function renderBasePoints() {
 
 async function fetchMapData() {
   try {
-    const [localResponse, supermapResponse] = await Promise.all([
-      spatialApi.getSpatialData(),
-      fetchSuperMapData()
-    ])
+    const localResponse = await spatialApi.getSpatialData()
 
     const localPayload = localResponse?.data || {}
-      const localData = localPayload.data || {}
-      const supermapPayload = supermapResponse || {}
+    const localData = localPayload.data || {}
 
-      const normalizeRows = rows => {
-        if (!Array.isArray(rows)) return []
-        return rows
-          .map(item => {
-            const pointGeometry = item?.geometry
-            const geometryLng = pointGeometry?.type === 'Point' ? pointGeometry.coordinates?.[0] : null
-            const geometryLat = pointGeometry?.type === 'Point' ? pointGeometry.coordinates?.[1] : null
-            return {
-              ...item,
-              lng: item?.lng ?? geometryLng,
-              lat: item?.lat ?? geometryLat
-            }
-          })
-          .filter(item => item?.lng != null && item?.lat != null)
-      }
+    const normalizeRows = rows => {
+      if (!Array.isArray(rows)) return []
+      return rows
+        .map(item => {
+          const pointGeometry = item?.geometry
+          const geometryLng = pointGeometry?.type === 'Point' ? pointGeometry.coordinates?.[0] : null
+          const geometryLat = pointGeometry?.type === 'Point' ? pointGeometry.coordinates?.[1] : null
+          return {
+            ...item,
+            lng: item?.lng ?? geometryLng,
+            lat: item?.lat ?? geometryLat
+          }
+        })
+        .filter(item => item?.lng != null && item?.lat != null)
+    }
 
-      const mergeData = (localData, supermapData) => {
-        return [...normalizeRows(localData), ...normalizeRows(supermapData)]
-      }
-
-      mapData.value = {
-        elderly: mergeData(localData.elderly, supermapPayload.elderly),
-        facility: mergeData(localData.facilities, supermapPayload.facilities),
-        community: mergeData(localData.communities, supermapPayload.communities),
-        hospital: mergeData(localData.hospitals, supermapPayload.hospitals),
-        boundaries: localData.boundaries || []
-      }
+    mapData.value = {
+      elderly: normalizeRows(localData.elderly),
+      facility: normalizeRows(localData.facilities),
+      community: normalizeRows(localData.communities),
+      hospital: normalizeRows(localData.hospitals),
+      alarm: normalizeRows(localData.alarms),
+      boundaries: localData.boundaries || []
+    }
 
       if (localPayload.meta?.boundaryMask) {
         boundaryMaskMeta.value = localPayload.meta.boundaryMask
@@ -1793,43 +1827,6 @@ async function fetchMapData() {
     console.error('fetch map data failed:', error)
     ElMessage.error('加载地图数据失败')
   }
-}
-
-async function fetchSuperMapData() {
-  const result = {
-    elderly: [],
-    facility: [],
-    community: [],
-    hospital: []
-  }
-
-  const datasetMap = {
-    elderly: 'elderly',
-    facility: 'facilities',
-    community: 'communities',
-    hospital: 'hospitals'
-  }
-
-  try {
-    for (const [key, datasetName] of Object.entries(datasetMap)) {
-      try {
-        const response = await supermapApi.queryFeatures('data-elderly_care', datasetName)
-        const geojson = convertSuperMapToGeoJSON(response)
-        result[key] = geojson.features.map(feature => ({
-          ...feature.properties,
-          geometry: feature.geometry,
-          lng: feature.geometry?.type === 'Point' ? feature.geometry.coordinates?.[0] : null,
-          lat: feature.geometry?.type === 'Point' ? feature.geometry.coordinates?.[1] : null
-        }))
-      } catch (datasetError) {
-        console.warn(`SuperMap dataset ${datasetName} not found, skipping:`, datasetError)
-      }
-    }
-  } catch (error) {
-    console.warn('SuperMap data service unavailable, using local data only:', error)
-  }
-
-  return result
 }
 
 async function queryByGeometry() {
@@ -1854,11 +1851,13 @@ async function queryByGeometry() {
 
     queryResults.value = Array.isArray(response) ? response : []
     sideTab.value = 'query'
-    
+
     if (analysisLayer && queryResults.value.length > 0) {
       analysisLayer.setVisible(false)
     }
-    
+
+    renderQueryResultsOnMap(queryResults.value)
+
     if (queryResults.value.length > 0) {
       queryResultListVisible.value = true
     } else {
@@ -1869,6 +1868,58 @@ async function queryByGeometry() {
     ElMessage.error('空间查询失败')
   } finally {
     queryLoading.value = false
+  }
+}
+
+function renderQueryResultsOnMap(rows) {
+  if (!queryHighlightLayer) return
+  const source = queryHighlightLayer.getSource()
+  source.clear()
+
+  if (!Array.isArray(rows) || !rows.length) return
+
+  const features = []
+  rows.forEach(row => {
+    let lng = row.lng ?? row.longitude
+    let lat = row.lat ?? row.latitude
+
+    // 兼容后端返回的 geojson 几何字段
+    if ((lng == null || lat == null) && row.geojson) {
+      const coords = row.geojson?.type === 'Point' ? row.geojson.coordinates : null
+      if (Array.isArray(coords) && coords.length >= 2) {
+        lng = coords[0]
+        lat = coords[1]
+      }
+    }
+    if (lng == null || lat == null) return
+
+    const layerType = row.layer || row.layerType || 'highlight'
+    const feature = new Feature({
+      geometry: new Point(olProj.fromLonLat([Number(lng), Number(lat)]))
+    })
+    feature.setProperties({ ...row, layerType })
+    feature.setStyle(getSpatialIconStyle(layerType))
+    features.push(feature)
+  })
+
+  source.addFeatures(features)
+
+  // 自动适配视野，展示全部查询结果
+  if (features.length > 0 && olMapRef.value) {
+    const extent = createEmpty()
+    features.forEach(f => {
+      const geom = f.getGeometry()
+      if (geom && typeof geom.getExtent === 'function') {
+        extend(extent, geom.getExtent())
+      }
+    })
+    if (!isEmpty(extent)) {
+      olMapRef.value.getView().fit(extent, {
+        padding: [60, 60, 60, 60],
+        maxZoom: 16,
+        duration: 350
+      })
+    }
   }
 }
 
@@ -1888,11 +1939,12 @@ async function queryAllData() {
     })
     queryResults.value = rows
     sideTab.value = 'query'
-    
+
     if (analysisLayer && queryResults.value.length > 0) {
       analysisLayer.setVisible(false)
     }
-    
+
+    renderQueryResultsOnMap(rows)
     ElMessage.success(`全量查询完成，返回 ${rows.length} 条记录`)
   } finally {
     queryLoading.value = false
@@ -1931,13 +1983,7 @@ function handleQueryRowClick(row) {
   const coordinate = olProj.fromLonLat([Number(row.lng), Number(row.lat)])
   map.getView().animate({ center: coordinate, zoom: 15, duration: 300 })
 
-  if (!queryHighlightLayer) return
-  const source = queryHighlightLayer.getSource()
-  source.clear()
-  const marker = new Feature({ geometry: new Point(coordinate) })
-  marker.setStyle(getSpatialIconStyle('highlight'))
-  source.addFeature(marker)
-
+  // 不再清空查询结果图层，仅平移定位到对应点位
   selectedQueryDetailItems.value = buildQueryDetailItems(row)
   queryDetailVisible.value = selectedQueryDetailItems.value.length > 0
 }
@@ -2006,6 +2052,10 @@ async function runSpatialAnalysis(options = {}) {
   
   analysisLoading.value = true
   try {
+    if (!silent) {
+      ElMessage.info('正在执行空间分析...')
+    }
+
     let response
     if (analysisType.value === 'risk-assessment') {
       response = await spatialApi.getRiskAssessment(getActiveWeightPayload())
@@ -2014,6 +2064,7 @@ async function runSpatialAnalysis(options = {}) {
     } else {
       response = await spatialApi.getShortageAnalysis(shortageThresholdConfig.value)
     }
+
     analysisData.value = response?.data || null
     analysisMeta.value = response?.meta || null
     if (analysisMeta.value?.boundaryMask) {
@@ -2027,7 +2078,7 @@ async function runSpatialAnalysis(options = {}) {
   } catch (error) {
     console.error('run spatial analysis failed:', error)
     if (!silent) {
-      ElMessage.error('绌洪棿鍒嗘瀽澶辫触')
+      ElMessage.error('空间分析失败')
     }
   } finally {
     analysisLoading.value = false
@@ -2145,6 +2196,9 @@ function onMapReady(map) {
     viewport.removeEventListener('pointerleave', mapLeaveHandler)
   }
   ensureLayers()
+
+  renderBasePoints()
+  renderBoundaryLayer()
 
   resolutionChangeHandler = () => {
     syncFactorSurfaceKernelWithView()
@@ -2494,7 +2548,7 @@ onUnmounted(() => {
 .weighted-overlay {
   position: absolute;
   top: 14px;
-  z-index: 9;
+  z-index: 32;
   width: 280px;
   padding: 12px;
   border-radius: 12px;
@@ -2506,11 +2560,6 @@ onUnmounted(() => {
 
 .weighted-overlay--left {
   left: 14px;
-}
-
-.weighted-overlay--right {
-  right: 14px;
-  width: 245px;
 }
 
 .weighted-overlay__header {
@@ -2531,12 +2580,6 @@ onUnmounted(() => {
 .weighted-overlay__header span {
   font-size: 12px;
   color: rgba(235, 242, 255, 0.76);
-}
-
-.weighted-overlay__header--right h3 {
-  color: #f7d28b;
-  font-size: 16px;
-  font-weight: 600;
 }
 
 .weighted-overlay__desc {
@@ -2606,65 +2649,11 @@ onUnmounted(() => {
   font-weight: 600;
 }
 
-.weighted-rank-list {
-  margin: 2px 0 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.weighted-rank-item {
-  display: grid;
-  grid-template-columns: 24px 1fr 52px;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 8px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.08);
-  cursor: pointer;
-  transition: background 0.18s ease;
-}
-
-.weighted-rank-item:hover {
-  background: rgba(255, 255, 255, 0.15);
-}
-
-.weighted-rank-item__index {
-  width: 20px;
-  height: 20px;
-  border-radius: 999px;
-  background: rgba(255, 194, 84, 0.24);
-  color: #ffd48b;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 11px;
-  font-weight: 600;
-  font-family: var(--font-number);
-}
-
-.weighted-rank-item__name {
-  font-size: 12px;
-  color: #f1f6ff;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.weighted-rank-item__score {
-  text-align: right;
-  color: #8fe3c0;
-  font-size: 12px;
-  font-family: var(--font-number);
-}
-
 .weighted-legend {
   position: absolute;
   right: 18px;
   bottom: 18px;
-  z-index: 9;
+  z-index: 33;
   padding: 10px 12px;
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.94);
@@ -2703,10 +2692,6 @@ onUnmounted(() => {
   .weighted-overlay {
     width: 250px;
   }
-
-  .weighted-overlay--right {
-    width: 220px;
-  }
 }
 
 @media (max-width: 1024px) {
@@ -2724,10 +2709,7 @@ onUnmounted(() => {
 }
 
 .weighted-overlay__header h3,
-.weighted-overlay__header--right h3,
 .weighted-summary__item strong,
-.weighted-rank-item__name,
-.weighted-rank-item__score,
 .weighted-legend__title,
 .weighted-legend__item {
   color: var(--gis-text-primary) !important;
@@ -2741,14 +2723,8 @@ onUnmounted(() => {
   color: var(--gis-text-muted) !important;
 }
 
-.weighted-summary__item,
-.weighted-rank-item {
+.weighted-summary__item {
   background: rgba(247, 251, 255, 0.9) !important;
-}
-
-.weighted-rank-item__index {
-  background: rgba(90, 168, 255, 0.16) !important;
-  color: var(--gis-accent-strong) !important;
 }
 
 .fade-enter-active,

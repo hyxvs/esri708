@@ -1,31 +1,31 @@
 {
   "episodes": 3,
-  "avg_reward_last_100": 11.941812636145224,
+  "avg_reward_last_100": 0.17526664720550578,
   "history": [
     {
       "episode": 1,
-      "total_reward": 35.825437908435674,
+      "total_reward": 4.203610735666842,
       "agent_rewards": [
-        3.568140361153059,
-        5.114946887456781,
-        1.0299115839455162,
-        -2.1777336825218363,
-        9.236117041452466,
+        -8.828871013793838,
+        4.827444649638236,
+        1.0439052949962022,
+        5.131378309241407,
+        -0.18458041039297246,
+        10.799439902649482,
+        -2.492634926989325,
         0.0,
-        10.536992782997,
-        8.51706293395269,
-        0.0,
-        0.0
+        0.9650070749901811,
+        -7.05747814467253
       ]
     },
     {
       "episode": 2,
-      "total_reward": 0.0,
+      "total_reward": -3.677810794050325,
       "agent_rewards": [
         0.0,
         0.0,
         0.0,
-        0.0,
+        -3.677810794050325,
         0.0,
         0.0,
         0.0,
@@ -123,6 +123,36 @@
       "emergency_lat": 25.853259
     },
     {
+      "staff_id": 5,
+      "emergency_id": 31,
+      "score": 1002.9221174989939,
+      "distance": 0.030778825010061288,
+      "staff_lng": 114.876592,
+      "staff_lat": 25.766147,
+      "emergency_lng": 114.853802,
+      "emergency_lat": 25.74546
+    },
+    {
+      "staff_id": 5,
+      "emergency_id": 32,
+      "score": 1000.9221174989939,
+      "distance": 0.030778825010061288,
+      "staff_lng": 114.876592,
+      "staff_lat": 25.766147,
+      "emergency_lng": 114.853802,
+      "emergency_lat": 25.74546
+    },
+    {
+      "staff_id": 5,
+      "emergency_id": 33,
+      "score": 998.9221174989939,
+      "distance": 0.030778825010061288,
+      "staff_lng": 114.876592,
+      "staff_lat": 25.766147,
+      "emergency_lng": 114.853802,
+      "emergency_lat": 25.74546
+    },
+    {
       "staff_id": 8,
       "emergency_id": 24,
       "score": 1007.2095124977877,
@@ -131,10 +161,50 @@
       "staff_lat": 25.827592,
       "emergency_lng": 114.954079,
       "emergency_lat": 25.852279
+    },
+    {
+      "staff_id": 5,
+      "emergency_id": 34,
+      "score": 996.9221174989939,
+      "distance": 0.030778825010061288,
+      "staff_lng": 114.876592,
+      "staff_lat": 25.766147,
+      "emergency_lng": 114.853802,
+      "emergency_lat": 25.74546
+    },
+    {
+      "staff_id": 9,
+      "emergency_id": 35,
+      "score": 1009.5688063891935,
+      "distance": 0.004311936108065041,
+      "staff_lng": 114.844732,
+      "staff_lat": 25.930813,
+      "emergency_lng": 114.848,
+      "emergency_lat": 25.928
+    },
+    {
+      "staff_id": 9,
+      "emergency_id": 36,
+      "score": 1007.4599926574573,
+      "distance": 0.0054000734254272195,
+      "staff_lng": 114.844732,
+      "staff_lat": 25.930813,
+      "emergency_lng": 114.85,
+      "emergency_lat": 25.932
+    },
+    {
+      "staff_id": 10,
+      "emergency_id": 37,
+      "score": 1009.821733401895,
+      "distance": 0.0017826659810499395,
+      "staff_lng": 114.986137,
+      "staff_lat": 25.848373,
+      "emergency_lng": 114.985,
+      "emergency_lat": 25.847
     }
   ],
-  "total_emergencies": 8,
+  "total_emergencies": 15,
   "total_staff": 10,
-  "assigned_count": 8,
-  "training_time": "2026-07-25 22:20:35"
+  "assigned_count": 15,
+  "training_time": "2026-08-02 19:13:04"
 }

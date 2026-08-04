@@ -558,43 +558,51 @@ router.post('/spatial-query', async (req, res, next) => {
             'facility': 'facilities',
             'emergency': 'emergencies',
             'community': 'communities',
-            'hospital': 'hospitals'
+            'hospital': 'hospitals',
+            'alarm': 'alarm_records',
+            'boundary': 'boundaries'
         };
-        
+
         const results = [];
-        
+
         // 对每个图层执行空间查询
         for (const layer of layers) {
             const tableName = layerTableMap[layer];
             if (!tableName) continue;
-            
+
             console.log(`Processing layer: ${layer} (table: ${tableName})`);
-            
-            // 构建空间查询SQL
+
+            // 使用 COALESCE 处理 geom 为 NULL 但有 lng/lat 的行，与 spatial-data 接口保持一致
             const querySql = `
-                SELECT *, 
-                       ST_AsGeoJSON(geom) as geojson,
-                       ST_Distance(geom::geography, ST_Centroid(ST_SetSRID(ST_GeomFromGeoJSON($1), 4326))::geography) as distance
-                FROM ${tableName}
-                WHERE ST_Intersects(geom, ST_SetSRID(ST_GeomFromGeoJSON($1), 4326))
+                SELECT *,
+                       ST_AsGeoJSON(t.point_geom) as geojson,
+                       ST_Distance(t.point_geom::geography, ST_Centroid(ST_SetSRID(ST_GeomFromGeoJSON($1), 4326))::geography) as distance
+                FROM (
+                    SELECT *, COALESCE(geom, ST_SetSRID(ST_MakePoint(lng, lat), 4326)) AS point_geom
+                    FROM ${tableName}
+                    WHERE geom IS NOT NULL OR (lng IS NOT NULL AND lat IS NOT NULL)
+                ) t
+                WHERE ST_Intersects(t.point_geom, ST_SetSRID(ST_GeomFromGeoJSON($1), 4326))
                 ORDER BY distance
                 LIMIT 100
             `;
-            
+
             console.log(`Executing SQL for ${tableName}:`, querySql);
-            
+
             const result = await query(querySql, [JSON.stringify(geometry)]);
-            
+
             console.log(`Query result for ${tableName}:`, result.rows.length, 'rows');
-            
+
             // 处理查询结果
-            const layerResults = result.rows.map(row => ({
-                ...row,
-                layer: layer,
-                geojson: row.geojson ? JSON.parse(row.geojson) : null,
-                geom: undefined
-            }));
-            
+            const layerResults = result.rows.map(row => {
+                const { point_geom, geom, ...rest } = row;
+                return {
+                    ...rest,
+                    layer: layer,
+                    geojson: row.geojson ? JSON.parse(row.geojson) : null
+                };
+            });
+
             results.push(...layerResults);
         }
         

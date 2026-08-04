@@ -1,0 +1,15 @@
+# 养老服务治理平台 - Python AI 模型依赖
+# 依据 backend/src/models/lstm_am 与 backend/src/models/maddpg 源码实际 import 生成
+# 安装命令：pip install -r requirements.txt
+
+# 深度学习框架（LSTM-AM 预测模型 / MADDPG 多智能体派单模型）
+torch>=2.1.0
+
+# 数值计算
+numpy>=1.24.0
+
+# PostgreSQL 数据库连接（模型训练读取真实业务数据）
+psycopg2-binary>=2.9.9
+
+# 环境变量加载（.env 读取数据库与模型配置）
+python-dotenv>=1.0.0

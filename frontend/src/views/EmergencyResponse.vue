@@ -24,12 +24,6 @@
       <ToolbarActionButton size="small" icon="coverage" type="primary" :loading="isochroneLoading" @click="calculateIsochrone">
         计算等时圈
       </ToolbarActionButton>
-      <ToolbarActionButton size="small" icon="hospital" :loading="hospitalCoverageLoading" @click="analyzeCoverage('hospital')">
-        医院15分钟覆盖
-      </ToolbarActionButton>
-      <ToolbarActionButton size="small" icon="park" :loading="parkCoverageLoading" @click="analyzeCoverage('park')">
-        公园15分钟覆盖
-      </ToolbarActionButton>
       <ToolbarActionButton size="small" icon="route" type="warning" :loading="emergencyRouteLoading" @click="calculateEmergencyRoute">
         紧急就医路线
       </ToolbarActionButton>
@@ -64,11 +58,9 @@
         <el-tabs v-model="activeTab">
           <el-tab-pane label="路线分析" name="path">
             <div class="section-card">
-              <div class="section-title">等时圈与覆盖</div>
+              <div class="section-title">等时圈</div>
               <el-descriptions :column="1" size="small" border>
                 <el-descriptions-item label="等时圈层数">{{ isochroneRingCount }}</el-descriptions-item>
-                <el-descriptions-item label="医院覆盖">{{ hospitalCoverageFeature ? '已生成' : '未生成' }}</el-descriptions-item>
-                <el-descriptions-item label="公园覆盖">{{ parkCoverageFeature ? '已生成' : '未生成' }}</el-descriptions-item>
               </el-descriptions>
             </div>
 
@@ -333,8 +325,6 @@ const olMapRef = ref(null)
 
 const selectedPoint = ref(null)
 const isochroneData = ref(null)
-const hospitalCoverageFeature = ref(null)
-const parkCoverageFeature = ref(null)
 const emergencyRouteData = ref(null)
 const pointDetailVisible = ref(false)
 const pointDetailItems = ref([])
@@ -364,8 +354,6 @@ const mapLayerData = ref({
 })
 
 const isochroneLoading = ref(false)
-const hospitalCoverageLoading = ref(false)
-const parkCoverageLoading = ref(false)
 const emergencyRouteLoading = ref(false)
 const emergenciesLoading = ref(false)
 const dispatchLoading = ref(false)
@@ -937,45 +925,6 @@ function renderMapOverlays() {
     fitFeatures.push(pointFeature)
   }
 
-  const coverageItems = [
-    {
-      feature: hospitalCoverageFeature.value,
-      color: 'rgba(30, 64, 175, 0.20)',
-      stroke: '#3b82f6',
-      name: 'hospital-coverage'
-    },
-    {
-      feature: parkCoverageFeature.value,
-      color: 'rgba(30, 64, 175, 0.18)',
-      stroke: '#3b82f6',
-      name: 'park-coverage'
-    }
-  ].filter(item => item.feature)
-
-  coverageItems.forEach(item => {
-    const polygonFeatures = createPolygonFeatures(item.feature.geometry)
-    polygonFeatures.forEach(feature => {
-      feature.set('detailData', {
-        detailType: item.name,
-        name: item.feature?.properties?.name || item.name,
-        elderly_count: item.feature?.properties?.elderly_count,
-        coverage_area: item.feature?.properties?.coverage_area
-      })
-      feature.setStyle(new Style({
-        fill: new Fill({ color: item.color }),
-        stroke: new Stroke({ color: item.stroke, width: 2 })
-      }))
-      fitFeatures.push(feature)
-    })
-    if (polygonFeatures.length) {
-      map.addLayer(createVectorLayer({
-        features: polygonFeatures,
-        zIndex: 50,
-        name: item.name
-      }))
-    }
-  })
-
   if (Array.isArray(isochroneData.value?.features)) {
     const sorted = [...isochroneData.value.features].sort((a, b) => (b.properties?.minutes || 0) - (a.properties?.minutes || 0))
     sorted.forEach((item, idx) => {
@@ -1261,41 +1210,6 @@ async function calculateIsochrone() {
   }
 }
 
-function pickCoverageFeature(response, analysisType) {
-  const features = Array.isArray(response?.features) ? response.features : []
-  return features.find(item => item?.properties?.analysisType === analysisType) || null
-}
-
-async function analyzeCoverage(target) {
-  if (target === 'hospital') {
-    hospitalCoverageLoading.value = true
-    parkCoverageFeature.value = null
-  } else {
-    parkCoverageLoading.value = true
-    hospitalCoverageFeature.value = null
-  }
-  try {
-    const response = await mapApi.getIsochroneCoverage({
-      target,
-      hospitalMinutes: 15,
-      parkMinutes: 15
-    })
-    if (target === 'hospital') {
-      hospitalCoverageFeature.value = pickCoverageFeature(response, 'hospital_coverage')
-      ElMessage.success(hospitalCoverageFeature.value ? '医院覆盖分析完成' : '未生成医院覆盖面')
-    } else {
-      parkCoverageFeature.value = pickCoverageFeature(response, 'park_coverage')
-      ElMessage.success(parkCoverageFeature.value ? '公园覆盖分析完成' : '未生成公园覆盖面')
-    }
-  } catch (error) {
-    console.error('analyze coverage failed:', error)
-    ElMessage.error('覆盖分析失败')
-  } finally {
-    hospitalCoverageLoading.value = false
-    parkCoverageLoading.value = false
-  }
-}
-
 async function calculateEmergencyRoute() {
   if (!selectedPoint.value) {
     ElMessage.warning('请先在地图上选择老人位置')
@@ -1318,8 +1232,6 @@ async function calculateEmergencyRoute() {
 
 function clearPathData() {
   isochroneData.value = null
-  hospitalCoverageFeature.value = null
-  parkCoverageFeature.value = null
   emergencyRouteData.value = null
   selectedPoint.value = null
 }
@@ -1459,8 +1371,6 @@ watch(
   [
     selectedPoint,
     isochroneData,
-    hospitalCoverageFeature,
-    parkCoverageFeature,
     emergencyRouteData,
     smartDispatchData,
     globalDispatchPlan,
