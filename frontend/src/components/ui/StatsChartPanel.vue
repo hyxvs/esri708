@@ -30,6 +30,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import * as echarts from 'echarts'
+import { getRadarScaleOptions } from '@/utils/chartScale'
 
 const props = defineProps({
   title: {
@@ -62,6 +63,7 @@ function toNumber(value) {
   return Number.isFinite(parsed) ? parsed : 0
 }
 
+
 function normalizeDisplayValue(value) {
   if (value == null || value === '') return '-'
   if (typeof value === 'number') return Number.isInteger(value) ? String(value) : value.toFixed(2)
@@ -70,12 +72,12 @@ function normalizeDisplayValue(value) {
 
 function paletteByIndex(index) {
   const palette = [
-    { stroke: '#59adff', fill: 'rgba(89, 173, 255, 0.16)' },
-    { stroke: '#3e8dff', fill: 'rgba(62, 141, 255, 0.14)' },
-    { stroke: '#65d6ff', fill: 'rgba(101, 214, 255, 0.15)' },
-    { stroke: '#69d0c1', fill: 'rgba(105, 208, 193, 0.16)' },
-    { stroke: '#9d8cff', fill: 'rgba(157, 140, 255, 0.16)' },
-    { stroke: '#ff9c78', fill: 'rgba(255, 156, 120, 0.16)' }
+    { stroke: '#00e5ff', fill: 'rgba(0, 229, 255, 0.15)' },
+    { stroke: '#0066ff', fill: 'rgba(0, 102, 255, 0.15)' },
+    { stroke: '#00ffaa', fill: 'rgba(0, 255, 170, 0.15)' },
+    { stroke: '#ffaa00', fill: 'rgba(255, 170, 0, 0.15)' },
+    { stroke: '#9900ff', fill: 'rgba(153, 0, 255, 0.15)' },
+    { stroke: '#ff3366', fill: 'rgba(255, 51, 102, 0.15)' }
   ]
   return palette[index % palette.length]
 }
@@ -126,19 +128,9 @@ function buildTooltipHtml(values) {
 function buildRadarOption() {
   if (!normalizedItems.value.length) return null
   
-  const maxValue = Math.max(0, ...normalizedItems.value.map(item => item.numeric))
-  let radarMax = 1
-  if (maxValue > 1) {
-    const exponent = Math.floor(Math.log10(maxValue))
-    const base = Math.pow(10, exponent)
-    const ratio = maxValue / base
-    let niceRatio = 1
-    if (ratio <= 1) niceRatio = 1
-    else if (ratio <= 2) niceRatio = 2
-    else if (ratio <= 5) niceRatio = 5
-    else niceRatio = 10
-    radarMax = niceRatio * base
-  }
+  const { max: radarMax, splitNumber } = getRadarScaleOptions(
+    normalizedItems.value.map(item => item.numeric)
+  )
 
   const indicators = normalizedItems.value.map(item => ({
     name: item.label,
@@ -148,11 +140,11 @@ function buildRadarOption() {
   return {
     tooltip: {
       trigger: 'item',
-      backgroundColor: 'rgba(255, 255, 255, 0.98)',
-      borderColor: 'rgba(188, 210, 242, 0.92)',
+      backgroundColor: 'rgba(10, 22, 58, 0.95)',
+      borderColor: 'rgba(0, 229, 255, 0.3)',
       borderWidth: 1,
       textStyle: {
-        color: '#1c2f4d',
+        color: '#e0f2fe',
         fontSize: 12
       },
       formatter(params) {
@@ -163,27 +155,27 @@ function buildRadarOption() {
       center: ['50%', '53%'],
       radius: '70%',
       shape: 'polygon',
-      splitNumber: 4,
+      splitNumber,
       indicator: indicators,
       axisName: {
-        color: '#6280a7',
+        color: '#94a3b8',
         fontSize: 11
       },
       axisLine: {
         lineStyle: {
-          color: 'rgba(159, 191, 237, 0.48)'
+          color: 'rgba(0, 229, 255, 0.2)'
         }
       },
       splitLine: {
         lineStyle: {
-          color: 'rgba(198, 218, 246, 0.82)'
+          color: 'rgba(0, 229, 255, 0.3)'
         }
       },
       splitArea: {
         areaStyle: {
           color: [
-            'rgba(255, 255, 255, 0.92)',
-            'rgba(242, 248, 255, 0.9)'
+            'rgba(0, 229, 255, 0.05)',
+            'rgba(0, 229, 255, 0.02)'
           ]
         }
       }
@@ -621,9 +613,10 @@ onBeforeUnmount(() => {
 .stats-chart-panel__header h3 {
   margin: 0;
   font-size: 18px;
-  color: var(--gis-text-primary);
+  color: var(--gis-accent);
+  text-shadow: var(--gis-neon-glow);
   font-weight: 700;
-  letter-spacing: 0.3px;
+  letter-spacing: 1px;
 }
 
 .stats-chart-panel__header p {
@@ -637,12 +630,12 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   padding: 6px 12px;
-  border-radius: 999px;
-  color: var(--gis-accent-strong);
-  border: 1px solid rgba(188, 210, 242, 0.82);
-  background: rgba(244, 249, 255, 0.92);
+  border-radius: 4px;
+  color: var(--gis-accent);
+  border: 1px solid var(--gis-accent);
+  background: rgba(0, 229, 255, 0.1);
   font-size: 12px;
-  box-shadow: 0 8px 18px rgba(89, 143, 219, 0.08);
+  box-shadow: inset 0 0 10px rgba(0, 229, 255, 0.2);
 }
 
 .stats-chart-panel__body {
@@ -650,20 +643,20 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: 12px;
   padding: 14px;
-  border-radius: 18px;
-  border: 1px solid rgba(188, 210, 242, 0.82);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(244, 249, 255, 0.96) 100%);
-  box-shadow: 0 14px 30px rgba(89, 143, 219, 0.12);
+  border-radius: 4px;
+  border: 1px solid rgba(0, 229, 255, 0.3);
+  background: rgba(10, 22, 58, 0.95);
+  box-shadow: inset 0 0 20px rgba(0, 229, 255, 0.05);
 }
 
 .stats-chart-panel__chart {
   width: 100%;
   height: 420px;
-  border-radius: 16px;
-  border: 1px solid rgba(198, 218, 246, 0.84);
+  border-radius: 4px;
+  border: 1px solid rgba(0, 229, 255, 0.15);
   background:
-    radial-gradient(circle at 50% 50%, rgba(89, 173, 255, 0.12), transparent 50%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(242, 248, 255, 0.96) 100%);
+    radial-gradient(circle at 50% 50%, rgba(0, 229, 255, 0.05), transparent 50%),
+    linear-gradient(180deg, rgba(10, 22, 58, 0.8) 0%, rgba(6, 13, 34, 0.9) 100%);
 }
 
 .stats-chart-panel__grid {
@@ -674,14 +667,14 @@ onBeforeUnmount(() => {
 
 .stats-chart-panel__card {
   position: relative;
-  border: 1px solid rgba(198, 218, 246, 0.82);
+  border: 1px solid rgba(0, 229, 255, 0.2);
   border-left: 3px solid var(--accent);
-  border-radius: 14px;
+  border-radius: 4px;
   padding: 10px 10px 10px 14px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(244, 249, 255, 0.95));
+  background: linear-gradient(90deg, var(--accent-soft), transparent 80%);
   min-width: 0;
   overflow: hidden;
-  box-shadow: 0 10px 20px rgba(98, 144, 214, 0.08);
+  box-shadow: inset 0 0 10px rgba(0, 229, 255, 0.05);
 }
 
 .stats-chart-panel__card::after {
@@ -703,7 +696,8 @@ onBeforeUnmount(() => {
 .stats-chart-panel__card-index {
   display: inline-flex;
   font-size: 11px;
-  color: var(--gis-text-muted);
+  color: var(--gis-accent);
+  opacity: 0.7;
   font-family: var(--font-number);
 }
 
@@ -722,7 +716,8 @@ onBeforeUnmount(() => {
   margin-top: 6px;
   font-size: 20px;
   font-weight: 700;
-  color: var(--gis-text-primary);
+  color: #fff;
   font-family: var(--font-number);
+  text-shadow: 0 0 10px rgba(255, 255, 255, 0.3);
 }
 </style>

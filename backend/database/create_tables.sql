@@ -334,42 +334,52 @@ BEGIN
 END;
 $$ language 'plpgsql';
 
+DROP TRIGGER IF EXISTS update_elderly_updated_at ON elderly;
 CREATE TRIGGER update_elderly_updated_at
     BEFORE UPDATE ON elderly FOR EACH ROW
     EXECUTE FUNCTION update_updated_at_column();
 
+DROP TRIGGER IF EXISTS update_staff_updated_at ON staff;
 CREATE TRIGGER update_staff_updated_at
     BEFORE UPDATE ON staff FOR EACH ROW
     EXECUTE FUNCTION update_updated_at_column();
 
+DROP TRIGGER IF EXISTS update_emergencies_updated_at ON emergencies;
 CREATE TRIGGER update_emergencies_updated_at
     BEFORE UPDATE ON emergencies FOR EACH ROW
     EXECUTE FUNCTION update_updated_at_column();
 
+DROP TRIGGER IF EXISTS update_facilities_updated_at ON facilities;
 CREATE TRIGGER update_facilities_updated_at
     BEFORE UPDATE ON facilities FOR EACH ROW
     EXECUTE FUNCTION update_updated_at_column();
 
+DROP TRIGGER IF EXISTS update_dispatch_records_updated_at ON dispatch_records;
 CREATE TRIGGER update_dispatch_records_updated_at
     BEFORE UPDATE ON dispatch_records FOR EACH ROW
     EXECUTE FUNCTION update_updated_at_column();
 
+DROP TRIGGER IF EXISTS update_fences_updated_at ON fences;
 CREATE TRIGGER update_fences_updated_at
     BEFORE UPDATE ON fences FOR EACH ROW
     EXECUTE FUNCTION update_updated_at_column();
 
+DROP TRIGGER IF EXISTS update_boundaries_updated_at ON boundaries;
 CREATE TRIGGER update_boundaries_updated_at
     BEFORE UPDATE ON boundaries FOR EACH ROW
     EXECUTE FUNCTION update_updated_at_column();
 
+DROP TRIGGER IF EXISTS update_roads_updated_at ON roads;
 CREATE TRIGGER update_roads_updated_at
     BEFORE UPDATE ON roads FOR EACH ROW
     EXECUTE FUNCTION update_updated_at_column();
 
+DROP TRIGGER IF EXISTS update_knowledge_base_updated_at ON knowledge_base;
 CREATE TRIGGER update_knowledge_base_updated_at
     BEFORE UPDATE ON knowledge_base FOR EACH ROW
     EXECUTE FUNCTION update_updated_at_column();
 
+DROP TRIGGER IF EXISTS update_family_members_updated_at ON family_members;
 CREATE TRIGGER update_family_members_updated_at
     BEFORE UPDATE ON family_members FOR EACH ROW
     EXECUTE FUNCTION update_updated_at_column();

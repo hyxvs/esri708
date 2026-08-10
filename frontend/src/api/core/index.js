@@ -1,5 +1,4 @@
 import axios from 'axios'
-import { useAuthStore } from '@/stores/auth'
 import { ElMessage } from 'element-plus'
 
 const api = axios.create({
@@ -12,9 +11,9 @@ const api = axios.create({
 
 api.interceptors.request.use(
   (config) => {
-    const authStore = useAuthStore()
-    if (authStore.token) {
-      config.headers.Authorization = `Bearer ${authStore.token}`
+    const token = localStorage.getItem('token')
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`
     }
     return config
   },
@@ -75,8 +74,8 @@ api.interceptors.response.use(
       if (status === 429) {
         ElMessage.warning('请求过于频繁，请稍候再试')
       } else if (status === 401) {
-        const authStore = useAuthStore()
-        authStore.logout()
+        localStorage.removeItem('token')
+        localStorage.removeItem('user')
         window.location.href = '/login'
       } else if (status === 403) {
         ElMessage.error('没有权限执行此操作')

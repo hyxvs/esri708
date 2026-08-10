@@ -28,7 +28,9 @@ async function createAdminUser() {
             ) VALUES (
                 1, $1, $2, $3, 'admin', '在岗'
             )
-            ON CONFLICT (username) DO UPDATE SET
+            ON CONFLICT (id) DO UPDATE SET
+                name = $1,
+                username = $2,
                 password_hash = $3,
                 role = 'admin',
                 status = '在岗'

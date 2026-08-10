@@ -1,6 +1,17 @@
-﻿const express = require('express');
+const express = require('express');
 const router = express.Router();
 const db = require('../../config/database');
+
+const queryCache = new Map();
+async function withCache(key, ttlSeconds, fn) {
+    const cached = queryCache.get(key);
+    if (cached && cached.expires > Date.now()) {
+        return cached.data;
+    }
+    const data = await fn();
+    queryCache.set(key, { data, expires: Date.now() + ttlSeconds * 1000 });
+    return data;
+}
 
 const DEFAULT_FACTOR_WEIGHTS = {
     elderlyDensity: 0.25,
@@ -567,6 +578,12 @@ router.get('/spatial-data', async (req, res) => {
         const boundaryScopeCte = buildBoundaryScopeCteSql();
         const boundaryMask = await fetchBoundaryMaskSummary();
 
+        const dataKey = 'spatial_data_full';
+        let rawData = queryCache.get(dataKey);
+        if (rawData && rawData.expires > Date.now()) {
+            return res.json({ success: true, data: rawData.data, meta: { boundaryMask } });
+        }
+
         const [boundariesResult, elderlyResult, facilitiesResult, hospitalsResult, communitiesResult, alarmsResult] = await Promise.all([
             db.query(`
                 WITH valid_boundaries AS (
@@ -744,8 +761,7 @@ router.get('/spatial-data', async (req, res) => {
             `)
         ]);
 
-        res.json({
-            success: true,
+        const payload = {
             data: {
                 boundaries: boundariesResult.rows.map(row => ({
                     id: row.id,
@@ -804,6 +820,14 @@ router.get('/spatial-data', async (req, res) => {
             meta: {
                 boundaryMask
             }
+        };
+
+        queryCache.set(dataKey, { data: payload, expires: Date.now() + 60000 }); // cache for 60s
+
+        res.json({
+            success: true,
+            data: payload.data,
+            meta: payload.meta
         });
     } catch (err) {
         console.error('Error fetching spatial data:', err);
@@ -844,38 +868,45 @@ function buildBoundaryScopeCteSql() {
 }
 
 async function fetchBoundaryMaskSummary() {
-    const result = await db.query(`
-        ${buildBoundaryScopeCteSql()}
-        SELECT
-            ST_AsGeoJSON(bm.geom) AS mask_geojson,
-            ST_XMin(ST_Envelope(bm.geom))::double precision AS min_lng,
-            ST_YMin(ST_Envelope(bm.geom))::double precision AS min_lat,
-            ST_XMax(ST_Envelope(bm.geom))::double precision AS max_lng,
-            ST_YMax(ST_Envelope(bm.geom))::double precision AS max_lat
-        FROM boundary_mask bm
-        WHERE bm.geom IS NOT NULL
-        LIMIT 1
-    `);
+    return withCache('boundary_mask_summary', 300, async () => {
+        const result = await db.query(`
+            ${buildBoundaryScopeCteSql()}
+            SELECT
+                ST_AsGeoJSON(bm.geom) AS mask_geojson,
+                ST_XMin(ST_Envelope(bm.geom))::double precision AS min_lng,
+                ST_YMin(ST_Envelope(bm.geom))::double precision AS min_lat,
+                ST_XMax(ST_Envelope(bm.geom))::double precision AS max_lng,
+                ST_YMax(ST_Envelope(bm.geom))::double precision AS max_lat
+            FROM boundary_mask bm
+            WHERE bm.geom IS NOT NULL
+            LIMIT 1
+        `);
 
-    if (!result.rows.length) {
-        return null;
-    }
+        if (!result.rows.length) {
+            return null;
+        }
 
-    const row = result.rows[0];
-    return {
-        geometry: parseGeoJSON(row.mask_geojson),
-        bbox: [
-            toFiniteNumber(row.min_lng, null),
-            toFiniteNumber(row.min_lat, null),
-            toFiniteNumber(row.max_lng, null),
-            toFiniteNumber(row.max_lat, null)
-        ],
-        source: 'database.boundaries'
-    };
+        const row = result.rows[0];
+        return {
+            geometry: parseGeoJSON(row.mask_geojson),
+            bbox: [
+                toFiniteNumber(row.min_lng, null),
+                toFiniteNumber(row.min_lat, null),
+                toFiniteNumber(row.max_lng, null),
+                toFiniteNumber(row.max_lat, null)
+            ],
+            source: 'database.boundaries'
+        };
+    });
 }
 
+
+
+
+
 async function fetchBoundarySpatialMetrics() {
-    const result = await db.query(`
+    return withCache('boundary_spatial_metrics', 120, async () => {
+        const result = await db.query(`
         WITH valid_boundaries AS (
             SELECT
                 b.id,
@@ -1091,7 +1122,8 @@ async function fetchBoundarySpatialMetrics() {
         ORDER BY vb.id
     `);
 
-    return result.rows;
+        return result.rows;
+    });
 }
 
 function buildBoundaryAnalysisRows(rows) {

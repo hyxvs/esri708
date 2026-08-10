@@ -97,8 +97,9 @@ import * as olProj from 'ol/proj'
 import GeoJSON from 'ol/format/GeoJSON'
 import * as echarts from 'echarts'
 import { supermapApi, convertSuperMapToGeoJSON } from '@/api'
+import { getTileSourceOptions, getTianDiTuToken } from '@/utils/mapTileSource'
 
-const TIANDITU_TOKEN = 'e06b023c920daea48cc735139360d97c'
+const TIANDITU_TOKEN = getTianDiTuToken(import.meta.env)
 
 const props = defineProps({
   baseMap: {
@@ -183,10 +184,7 @@ const clampZoom = value => {
   return Math.max(Number(props.minZoom) || 0, Math.min(Number(props.maxZoom) || 20, numeric))
 }
 
-const createTileSource = url => new XYZ({
-  url,
-  crossOrigin: 'anonymous'
-})
+const createTileSource = url => new XYZ(getTileSourceOptions(url))
 
 const createBaseTileLayer = type => {
   const config = baseMapConfigs[type] || baseMapConfigs.standard
