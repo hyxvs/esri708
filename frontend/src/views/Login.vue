@@ -75,20 +75,23 @@ const rules = {
 const handleLogin = async () => {
   if (!formRef.value) return
 
-  await formRef.value.validate(async (valid) => {
-    if (!valid) return
+  try {
+    await formRef.value.validate()
+  } catch {
+    return
+  }
 
-    loading.value = true
-    try {
-      await authStore.login(form.username, form.password)
-      ElMessage.success('登录成功')
-      router.push('/')
-    } catch (error) {
-      ElMessage.error(error.response?.data?.error || '登录失败')
-    } finally {
-      loading.value = false
-    }
-  })
+  loading.value = true
+  try {
+    await authStore.login(form.username, form.password)
+    ElMessage.success('登录成功')
+    router.push('/')
+  } catch (error) {
+    console.error('登录失败:', error)
+    ElMessage.error(error.response?.data?.error || '登录失败')
+  } finally {
+    loading.value = false
+  }
 }
 </script>
 

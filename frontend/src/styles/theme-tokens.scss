@@ -1,50 +1,55 @@
-﻿:root {
+:root {
   /* Typography */
-  --font-ui: "Avenir Next", "PingFang SC", "Microsoft YaHei", sans-serif;
-  --font-number: "JetBrains Mono", "Consolas", "SFMono-Regular", monospace;
+  --font-ui: "Orbitron", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-number: "JetBrains Mono", "Consolas", monospace;
 
   /* Base palette */
-  --gis-bg-app: #f4f9ff;
-  --gis-bg-app-soft: #eef6ff;
-  --gis-bg-panel: #ffffff;
-  --gis-surface: rgba(255, 255, 255, 0.94);
-  --gis-surface-soft: rgba(247, 251, 255, 0.92);
-  --gis-surface-strong: rgba(239, 247, 255, 0.98);
-  --gis-border: rgba(188, 210, 242, 0.72);
-  --gis-border-strong: rgba(124, 172, 237, 0.86);
-  --gis-text-primary: #1c2f4d;
-  --gis-text-secondary: #4f6991;
-  --gis-text-muted: #7a90b5;
+  --gis-bg-app: #030816;
+  --gis-bg-app-soft: #081126;
+  --gis-bg-panel: rgba(6, 13, 34, 0.7);
+  --gis-surface: rgba(10, 22, 58, 0.65);
+  --gis-surface-soft: rgba(16, 30, 75, 0.55);
+  --gis-surface-strong: rgba(22, 40, 95, 0.85);
+  --gis-border: rgba(0, 229, 255, 0.25);
+  --gis-border-strong: rgba(0, 229, 255, 0.65);
+  
+  --gis-text-primary: #e0f2fe;
+  --gis-text-secondary: #94a3b8;
+  --gis-text-muted: #475569;
 
-  /* Semantic */
-  --gis-risk-high: #ef5b68;
-  --gis-risk-medium: #ffb54a;
-  --gis-risk-low: #2db88f;
-  --gis-service: #4b93ff;
-  --gis-blind: #a85fff;
-  --gis-emergency: #ff8f5e;
+  /* Semantic - Glowing Neons */
+  --gis-risk-high: #ff3366;
+  --gis-risk-medium: #ffaa00;
+  --gis-risk-low: #00ffaa;
+  --gis-service: #0088ff;
+  --gis-blind: #9900ff;
+  --gis-emergency: #ff5500;
 
   /* Accent */
-  --gis-accent: #5aa8ff;
-  --gis-accent-strong: #377df5;
-  --gis-accent-soft: rgba(90, 168, 255, 0.16);
-  --gis-accent-glow: rgba(90, 168, 255, 0.28);
+  --gis-accent: #00e5ff;
+  --gis-accent-strong: #00bfff;
+  --gis-accent-soft: rgba(0, 229, 255, 0.15);
+  --gis-accent-glow: rgba(0, 229, 255, 0.4);
+
+  /* FX - New Variables for Sci-Fi effects */
+  --gis-neon-glow: 0 0 10px rgba(0, 229, 255, 0.5);
+  --gis-neon-border: inset 0 0 15px rgba(0, 229, 255, 0.2), 0 0 5px rgba(0, 229, 255, 0.3);
 
   /* Layout */
-  --gis-radius-xs: 8px;
-  --gis-radius-sm: 14px;
-  --gis-radius-md: 18px;
-  --gis-radius-lg: 24px;
+  --gis-radius-xs: 2px;
+  --gis-radius-sm: 4px;
+  --gis-radius-md: 8px;
+  --gis-radius-lg: 12px;
   --gis-gap-xs: 6px;
   --gis-gap-sm: 10px;
   --gis-gap-md: 14px;
   --gis-gap-lg: 18px;
   --gis-gap-xl: 24px;
 
-  /* Shadow */
-  --gis-shadow-sm: 0 8px 20px rgba(78, 128, 197, 0.08);
-  --gis-shadow-md: 0 16px 36px rgba(78, 128, 197, 0.12);
-  --gis-shadow-lg: 0 26px 52px rgba(78, 128, 197, 0.16);
+  /* Shadow - modified to be inset / glowing */
+  --gis-shadow-sm: 0 4px 15px rgba(0, 0, 0, 0.5);
+  --gis-shadow-md: 0 8px 25px rgba(0, 0, 0, 0.6);
+  --gis-shadow-lg: 0 15px 35px rgba(0, 0, 0, 0.7);
 
   /* Motion */
   --gis-ease-standard: cubic-bezier(0.2, 0, 0, 1);
@@ -57,7 +62,7 @@
     --gis-gap-md: 12px;
     --gis-gap-lg: 14px;
     --gis-gap-xl: 16px;
-    --gis-radius-md: 14px;
-    --gis-radius-lg: 18px;
+    --gis-radius-md: 4px;
+    --gis-radius-lg: 8px;
   }
 }

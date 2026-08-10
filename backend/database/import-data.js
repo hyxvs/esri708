@@ -32,7 +32,7 @@ async function importGeoJSON(filePath, tableName, geometryType = 'Point') {
                 const rings = geom.coordinates.map(ring => 
                     `(${ring.map(c => `${c[0]} ${c[1]}`).join(', ')})`
                 ).join(', ');
-                geomWKT = `SRID=4326;POLYGON${rings}`;
+                geomWKT = `SRID=4326;POLYGON(${rings})`;
             } else if (geometryType === 'MultiPolygon' && geom.type === 'MultiPolygon') {
                 const polygons = geom.coordinates.map(poly =>
                     `(${poly.map(ring => 
@@ -88,6 +88,11 @@ async function importAllData() {
     const dataDir = path.join(__dirname, '../../data');
     
     try {
+        console.log('Ensuring tables are created...');
+        const createTablesSql = fs.readFileSync(path.join(__dirname, 'create_tables.sql'), 'utf8');
+        await pool.query(createTablesSql);
+        console.log('Tables initialized successfully.');
+
         console.log('Starting data import...');
         
         await importGeoJSON(

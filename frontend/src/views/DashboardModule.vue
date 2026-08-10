@@ -1204,9 +1204,7 @@ function renderMapLayers(shouldFit = false) {
     const source = layer.getSource()
     source.clear()
     const collection = mapLayerCollections.value?.[config.key]
-    console.log(`[DEBUG] Layer ${config.key} collection:`, collection)
     const features = readFeatures(collection, config.key)
-    console.log(`[DEBUG] Layer ${config.key} features count:`, features.length)
     source.addFeatures(features)
     if (shouldFit && features.length && config.visible) {
       fitPool.push(...features)

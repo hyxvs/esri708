@@ -424,15 +424,10 @@ async function exportMapAsJpg() {
   min-height: 0;
   gap: 12px;
   padding: 12px;
-  background:
-    radial-gradient(circle at 14% 10%, rgba(145, 205, 255, 0.16), transparent 26%),
-    radial-gradient(circle at 88% 2%, rgba(221, 241, 255, 0.42), transparent 24%),
-    linear-gradient(180deg, #f8fbff 0%, #f2f8ff 52%, #edf4ff 100%);
-  border-radius: 24px;
-  border: 1px solid rgba(188, 210, 242, 0.82);
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.62),
-    0 20px 42px rgba(88, 140, 210, 0.12);
+  background: transparent;
+  border-radius: 4px;
+  border: 1px solid rgba(0, 229, 255, 0.15);
+  box-shadow: inset 0 0 20px rgba(0, 229, 255, 0.05);
   overflow: hidden;
 }
 
@@ -443,13 +438,10 @@ async function exportMapAsJpg() {
   gap: 12px;
   min-height: 58px;
   padding: 10px 18px;
-  border: 1px solid rgba(196, 216, 245, 0.86);
-  border-radius: 18px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(244, 249, 255, 0.96) 100%);
-  backdrop-filter: blur(10px);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.8),
-    0 12px 28px rgba(103, 146, 209, 0.1);
+  border: 1px solid rgba(0, 229, 255, 0.3);
+  border-radius: 4px;
+  background: rgba(10, 22, 58, 0.85);
+  box-shadow: inset 0 0 10px rgba(0, 229, 255, 0.2);
 }
 
 .analysis-shell__brand {
@@ -463,16 +455,17 @@ async function exportMapAsJpg() {
 .analysis-shell__brand-dot {
   width: 12px;
   height: 12px;
-  border-radius: 50%;
-  background: linear-gradient(180deg, #8dd2ff 0%, #4f91ff 100%);
-  box-shadow: 0 0 14px rgba(79, 145, 255, 0.28);
+  border-radius: 2px;
+  background: var(--gis-accent);
+  box-shadow: var(--gis-neon-glow);
 }
 
 .analysis-shell__title {
   font-size: 21px;
   font-weight: 700;
-  letter-spacing: 0.6px;
-  color: var(--gis-text-primary);
+  letter-spacing: 2px;
+  color: var(--gis-accent);
+  text-shadow: var(--gis-neon-glow);
   white-space: nowrap;
 }
 
@@ -489,15 +482,15 @@ async function exportMapAsJpg() {
 
 .analysis-shell__module-link {
   padding: 10px 16px;
-  border-radius: 14px;
+  border-radius: 4px;
   text-decoration: none;
   color: var(--gis-text-secondary);
   font-size: 13px;
   font-weight: 500;
   white-space: nowrap;
   border: 1px solid transparent;
-  transition: all var(--gis-duration-fast) var(--gis-ease-standard);
-  background: rgba(255, 255, 255, 0.78);
+  transition: background-color var(--gis-duration-fast), border-color var(--gis-duration-fast), color var(--gis-duration-fast), box-shadow var(--gis-duration-fast);
+  background: rgba(0, 229, 255, 0.05);
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -522,19 +515,17 @@ async function exportMapAsJpg() {
 }
 
 .analysis-shell__module-link:hover {
-  color: var(--gis-accent-strong);
-  border-color: rgba(180, 208, 244, 0.86);
-  background: rgba(244, 249, 255, 0.98);
-  box-shadow: 0 8px 18px rgba(101, 154, 223, 0.1);
+  color: var(--gis-accent);
+  border-color: rgba(0, 229, 255, 0.3);
+  background: rgba(0, 229, 255, 0.15);
+  box-shadow: inset 0 0 10px rgba(0, 229, 255, 0.2);
 }
 
 .analysis-shell__module-link.router-link-active {
   color: #fff;
-  border-color: rgba(92, 161, 246, 0.52);
-  background: linear-gradient(180deg, #7cc2ff 0%, #3b82f6 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(240, 248, 255, 0.35),
-    0 10px 22px rgba(59, 130, 246, 0.22);
+  border-color: var(--gis-accent);
+  background: rgba(0, 229, 255, 0.25);
+  box-shadow: inset 0 0 15px rgba(0, 229, 255, 0.4), 0 0 10px rgba(0, 229, 255, 0.2);
 }
 
 .analysis-shell__extra {
@@ -560,13 +551,10 @@ async function exportMapAsJpg() {
 .analysis-shell__right {
   min-height: 0;
   overflow: auto;
-  border-radius: 20px;
-  border: 1px solid rgba(196, 216, 245, 0.86);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(243, 248, 255, 0.96) 100%);
-  backdrop-filter: blur(12px);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.8),
-    0 14px 28px rgba(103, 146, 209, 0.08);
+  border-radius: 4px;
+  border: 1px solid rgba(0, 229, 255, 0.2);
+  background: rgba(10, 22, 58, 0.85);
+  box-shadow: inset 0 0 15px rgba(0, 229, 255, 0.05);
 }
 
 .analysis-shell__left {
@@ -574,16 +562,16 @@ async function exportMapAsJpg() {
 }
 
 .analysis-shell__left-placeholder {
-  border-radius: 16px;
-  border: 1px solid rgba(198, 218, 246, 0.84);
-  background: rgba(247, 251, 255, 0.92);
+  border-radius: 4px;
+  border: 1px dashed rgba(0, 229, 255, 0.3);
+  background: rgba(0, 229, 255, 0.05);
   padding: 16px;
 }
 
 .analysis-shell__left-placeholder h3 {
   margin: 0;
   font-size: 17px;
-  color: var(--gis-text-primary);
+  color: var(--gis-accent);
 }
 
 .analysis-shell__left-placeholder p {
@@ -602,12 +590,10 @@ async function exportMapAsJpg() {
   height: 100%;
   min-height: inherit;
   overflow: hidden;
-  border-radius: 22px;
-  border: 1px solid rgba(196, 216, 245, 0.9);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(241, 247, 255, 0.96));
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.72),
-    0 16px 32px rgba(103, 146, 209, 0.1);
+  border-radius: 4px;
+  border: 1px solid rgba(0, 229, 255, 0.3);
+  background: linear-gradient(180deg, rgba(3, 8, 22, 0.9), rgba(10, 22, 58, 0.8));
+  box-shadow: inset 0 0 30px rgba(0, 229, 255, 0.1);
 }
 
 .analysis-shell__map-action-dock {
@@ -626,36 +612,33 @@ async function exportMapAsJpg() {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 14px;
-  border: 1px solid rgba(192, 214, 244, 0.88);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(242, 248, 255, 0.94));
-  color: var(--gis-text-primary);
-  box-shadow: 0 12px 24px rgba(86, 135, 207, 0.16);
+  border-radius: 4px;
+  border: 1px solid rgba(0, 229, 255, 0.3);
+  background: rgba(10, 22, 58, 0.8);
+  color: var(--gis-text-secondary);
+  box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
   cursor: pointer;
-  transition:
-    transform var(--gis-duration-fast) var(--gis-ease-standard),
-    border-color var(--gis-duration-fast) var(--gis-ease-standard),
-    box-shadow var(--gis-duration-fast) var(--gis-ease-standard),
-    background var(--gis-duration-fast) var(--gis-ease-standard);
+  transition: transform var(--gis-duration-fast), border-color var(--gis-duration-fast), background-color var(--gis-duration-fast), box-shadow var(--gis-duration-fast);
 }
 
 .analysis-shell__dock-btn:hover:not(:disabled) {
-  transform: translateY(-1px);
-  border-color: rgba(94, 154, 238, 0.84);
-  background: linear-gradient(180deg, rgba(246, 251, 255, 1), rgba(234, 244, 255, 0.98));
-  box-shadow: 0 14px 28px rgba(72, 127, 206, 0.2);
+  transform: translateX(-2px);
+  border-color: var(--gis-accent);
+  background: rgba(0, 229, 255, 0.2);
+  color: #fff;
+  box-shadow: var(--gis-neon-glow);
 }
 
 .analysis-shell__dock-btn:disabled {
   cursor: wait;
-  opacity: 0.68;
+  opacity: 0.5;
 }
 
 .analysis-shell__dock-btn--active {
-  border-color: rgba(92, 161, 246, 0.42);
-  background: linear-gradient(180deg, rgba(129, 200, 255, 0.98), rgba(59, 130, 246, 0.96));
+  border-color: var(--gis-accent);
+  background: rgba(0, 229, 255, 0.3);
   color: #fff;
-  box-shadow: 0 12px 24px rgba(59, 130, 246, 0.24);
+  box-shadow: inset 0 0 10px rgba(0, 229, 255, 0.5);
 }
 
 .analysis-shell__dock-icon {
@@ -684,10 +667,10 @@ async function exportMapAsJpg() {
   width: 260px;
   max-height: calc(100% - 28px);
   overflow: auto;
-  border-radius: 18px;
-  border: 1px solid rgba(196, 216, 245, 0.86);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(243, 248, 255, 0.98) 100%);
-  box-shadow: 0 18px 34px rgba(103, 146, 209, 0.14);
+  border-radius: 4px;
+  border: 1px solid var(--gis-accent);
+  background: rgba(10, 22, 58, 0.95);
+  box-shadow: var(--gis-neon-glow);
   padding: 12px;
 }
 
@@ -697,10 +680,12 @@ async function exportMapAsJpg() {
   justify-content: space-between;
   margin-bottom: 8px;
   padding-bottom: 8px;
-  border-bottom: 1px solid rgba(202, 220, 246, 0.82);
-  color: var(--gis-text-primary);
+  border-bottom: 1px solid rgba(0, 229, 255, 0.3);
+  color: var(--gis-accent);
+  text-shadow: var(--gis-neon-glow);
   font-size: 13px;
   font-weight: 600;
+  letter-spacing: 1px;
 }
 
 .analysis-shell__tool-panel-content {
@@ -729,7 +714,7 @@ async function exportMapAsJpg() {
   margin: 0 auto;
   min-height: 38px;
   padding: 7px 12px;
-  border-radius: 10px;
+  border-radius: 4px;
   justify-content: flex-start;
 }
 
@@ -759,28 +744,29 @@ async function exportMapAsJpg() {
 }
 
 .analysis-shell__footer {
-  border-radius: 18px;
-  border: 1px solid rgba(196, 216, 245, 0.86);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(243, 248, 255, 0.96));
-  box-shadow: 0 12px 24px rgba(103, 146, 209, 0.08);
+  border-radius: 4px;
+  border: 1px solid rgba(0, 229, 255, 0.2);
+  background: rgba(10, 22, 58, 0.85);
+  box-shadow: inset 0 0 10px rgba(0, 229, 255, 0.05);
   padding: 12px;
 }
 
 .analysis-shell :deep(.el-button:not(.is-text)) {
-  border-color: rgba(188, 210, 242, 0.9);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(240, 247, 255, 0.98));
+  border-color: rgba(0, 229, 255, 0.3);
+  background: rgba(10, 22, 58, 0.8);
   color: var(--gis-text-secondary);
 }
 
 .analysis-shell :deep(.el-button--primary) {
-  border-color: rgba(92, 161, 246, 0.64);
-  background: linear-gradient(180deg, #7cc2ff 0%, #3b82f6 100%);
+  border-color: var(--gis-accent);
+  background: rgba(0, 229, 255, 0.2);
   color: #fff;
+  box-shadow: inset 0 0 10px rgba(0, 229, 255, 0.2);
 }
 
 .analysis-shell :deep(.el-button--warning) {
-  border-color: rgba(92, 161, 246, 0.64);
-  background: linear-gradient(180deg, #89ccff 0%, #58a7ff 100%);
+  border-color: var(--gis-risk-medium);
+  background: rgba(255, 170, 0, 0.2);
   color: #fff;
 }
 
@@ -789,14 +775,14 @@ async function exportMapAsJpg() {
 }
 
 .analysis-shell :deep(.el-button.is-text:hover) {
-  color: var(--gis-accent-strong);
+  color: var(--gis-accent);
 }
 
 .analysis-shell :deep(.el-input__wrapper),
 .analysis-shell :deep(.el-select__wrapper),
 .analysis-shell :deep(.el-textarea__inner) {
-  background: rgba(255, 255, 255, 0.98);
-  box-shadow: 0 0 0 1px rgba(198, 218, 246, 0.84) inset;
+  background: rgba(10, 22, 58, 0.6);
+  box-shadow: 0 0 0 1px rgba(0, 229, 255, 0.3) inset;
   color: var(--gis-text-primary);
 }
 

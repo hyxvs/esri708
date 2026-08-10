@@ -907,11 +907,17 @@ async function fetchPointLayerCollection(layerKey, options) {
 
 async function fetchGeometryLayerCollection(layerKey, options) {
     if (layerKey === 'serviceAreas') {
+        if (!(await tableExists('service_areas'))) {
+            return emptyFeatureCollection();
+        }
         return fetchMergedServiceAreaCollection(options);
     }
 
     const config = GEOMETRY_LAYER_CONFIG[layerKey];
     if (!config) return emptyFeatureCollection();
+    if (!(await tableExists(config.table))) {
+        return emptyFeatureCollection();
+    }
 
     const { bbox, windowHours, geometryText } = options;
     const hasTimeFilter = Boolean(config.timeExpr);
@@ -984,6 +990,10 @@ async function fetchGeometryLayerCollection(layerKey, options) {
 
 async function fetchMergedServiceAreaCollection(options) {
     const { bbox, geometryText } = options;
+
+    if (!(await tableExists('service_areas'))) {
+        return emptyFeatureCollection();
+    }
 
     const rowsResult = await query(`
         WITH filter_area AS (
@@ -1459,6 +1469,13 @@ async function tableHasColumn(tableName, columnName) {
               AND column_name = $2
         ) AS exists
     `, [tableName, columnName]);
+    return Boolean(result.rows[0]?.exists);
+}
+
+async function tableExists(tableName) {
+    const result = await query(`
+        SELECT to_regclass($1) IS NOT NULL AS exists
+    `, [`public.${tableName}`]);
     return Boolean(result.rows[0]?.exists);
 }
 
